@@ -1,6 +1,6 @@
 # Screens — Cosmic Spin Cycle (M6)
 
-The five player-facing screens that are **not** the HUD. Design source of truth:
+The player-facing screens that are **not** the HUD. Design source of truth:
 `docs/UX_BIBLE.md` §12; the design system is `scripts/ui/UITheme.gd`; the flow owner is
 `scripts/main/App.gd` (this workstream does not edit either file).
 
@@ -15,7 +15,8 @@ hover.
 
 | Screen | Scene | Script | Size | Focus order | Signals |
 |---|---|---|---|---|---|
-| Title | `scenes/ui/TitleScreen.tscn` | `scripts/ui/TitleScreen.gd` | full rect | INICIAR TURNO (28 px) → TUTORIAL (20) → CALIBRACIÓN DE AUDIO (20) → OPCIONES (16) → SALIR (16) | `start_requested`, `tutorial_requested`, `options_requested`, `calibration_requested`, `quit_requested` |
+| Intro | `scenes/ui/IntroCinematic.tscn` | `scripts/ui/IntroCinematic.gd` (+ `scripts/logic/CinematicTimeline.gd`) | full rect, letterboxed 1280×720 | none (any key skips after 0.6 s) | `finished`, `skipped` |
+| Title | `scenes/ui/TitleScreen.tscn` | `scripts/ui/TitleScreen.gd` | full rect | INICIAR TURNO (28 px) → TUTORIAL (20) → HISTORIA (20) → CALIBRACIÓN DE AUDIO (16) → RÉCORDS (16) → OPCIONES (16) → SALIR (16) | `start_requested`, `tutorial_requested`, `history_requested`, `options_requested`, `calibration_requested`, `records_requested`, `quit_requested` |
 | First run | `scenes/ui/FirstRunPrompt.tscn` | `scripts/ui/FirstRunPrompt.gd` | full rect + 640×280 plaque | HACER EL TUTORIAL (default) → EMPEZAR EL TURNO | `tutorial_selected`, `skip_selected`, `closed` |
 | Pause | `scenes/ui/PauseOverlay.tscn` | `scripts/ui/PauseOverlay.gd` | full rect + 560×470 plaque | REANUDAR → REINICIAR → OPCIONES → MENÚ | `resume_requested`, `restart_requested`, `options_requested`, `menu_requested` |
 | Options | `scenes/ui/OptionsScreen.tscn` | `scripts/ui/OptionsScreen.gd` | full rect + 780×540 plaque | MAESTRO → MÚSICA → EFECTOS → CALIBRAR AUDIO → PANTALLA COMPLETA → REDUCIR MOVIMIENTO → ESCALA DEL HUD → VIBRACIÓN → RESTABLECER → VOLVER | `closed`, `calibration_requested` |
@@ -100,7 +101,11 @@ flow fills `Settings`: the standalone harness boots autoloads late, and a screen
 An ad-hoc probe (dev-only, not committed) instanced `res://scenes/main/Main.tscn` headlessly
 and confirmed the integration contract end to end:
 
-- boot → `current_screen == &"title"`, `TitleScreen` instanced, focus on `StartButton`;
+- first launch → `current_screen == &"intro"` (`IntroCinematic`), then `finished`/`skipped` →
+  `current_screen == &"title"` with `Settings.intro_seen` set; `history_requested` on the
+  title replays it;
+- boot with the intro already seen → `current_screen == &"title"`, `TitleScreen` instanced,
+  focus on `StartButton`;
 - `_on_title_start()` on a fresh install → `FirstRunPrompt`, focus on `TutorialButton`,
   `tutorial_selected` → `current_screen == &"tutorial"`;
 - `start_shift(false)` → `pause_game()` → `PauseOverlay`, focus on `ResumeButton`,
@@ -135,3 +140,51 @@ and confirmed the integration contract end to end:
   sprites (no `Diorama.tscn` exists yet); it instances only the machinery on the right half
   of the room so nothing is cut in half by the menu plate. When `Diorama.tscn` lands, that
   node should replace `TitleScreen._build_props()`.
+
+## Intro: Vesta's letter (`M9`, D066 → D068)
+
+It opens with a **3 s prelude** (D069/D070): the `env_desk` sprite with the folded note on its
+top face, Pip running in from the right, a cyan glove ring over the note, the note lifting off
+the table and fading, and Pip stepping back out. Any key skips the prelude; `ESC` during the prelude only
+opens page one (nothing has been read yet, so it is not a deliberate close).
+
+Not a cutscene and not a film: **the first document of the game**. A CHC sheet (1040×592 at
+×4, paper generated in code) with a letterhead, the `TURNO 07` stamp, a perforated tear line,
+page tabs down the right edge and one pinned photograph per page. Eight pages, one idea each,
+signed by Vesta on the last one. **The player turns the pages**; nothing has a page timer.
+
+| Page | Label | Photograph | The idea |
+|---|---|---|---|
+| 1/8 | LA SUCIEDAD | the room behind a mesh of causal threads | the universe gets dirty |
+| 2/8 | LA ROPA | three worlds as laundry with dust settling | worlds are the laundry |
+| 3/8 | EL LOCAL | the whole level from `data/layout.json` | the branch at the edge of the void |
+| 4/8 | LA MÁQUINA | a drum and its tuning rings | black holes wash by erasing |
+| 5/8 | EL RITMO | one ring closing on the beat, the reticle, the three grades | work is thrown on the beat |
+| 6/8 | EL EQUIPO | Pip with one world in the glove | one item per trip |
+| 7/8 | LA DEVOLUCIÓN | the chute and a new star leaving | clean goes back up as a star |
+| 8/8 | EL TURNO | the wordmark | 00:00–06:00, or the Universal Tear |
+
+| Rule | Where it lives | Test |
+|---|---|---|
+| Pages never advance on their own | `IntroCinematic.advance` | `test_pages_never_advance_on_their_own` |
+| The letter opens with Pip's arrival, not with the pages | `PRELUDE_S`, `_render_prelude` | `test_the_letter_opens_with_pips_arrival`, `test_the_arrival_is_a_pure_function_of_its_clock` |
+| Any input during the arrival opens page one without turning it | `forward`, `back`, `_unhandled_input` | `test_skipping_the_arrival_goes_straight_to_page_one` |
+| One press = one page (cooldown, grace window) | `TURN_COOLDOWN_S`, `SKIP_GRACE_S` | `test_the_cooldown_stops_one_press_from_turning_two_pages`, `test_escape_closes_the_letter_early` |
+| The paper is palette-locked pixel art | `IntroCinematic.paper_texture()` | `test_the_generated_paper_only_uses_palette_colours` |
+| Every page shows exactly one photograph | `COMPOSITION_IDS` ↔ `SHOTS` | `test_every_page_shows_exactly_one_photograph`, `test_shot_ids_match_the_composition_ids_in_the_scene` |
+| The photograph camera keeps art pixels whole | `PHOTO` zoom values | `test_the_photograph_camera_uses_the_declared_focus_and_zoom` |
+| Copy fits the letter column at `FONT_H2`/`FONT_BODY` | `MAX_TEXT_W` | `test_captions_fit_the_letter_column_and_the_voice_rules` |
+| No measure is named before the page explains it | `SHOTS` copy | `test_the_copy_never_names_a_measure_before_explaining_it` |
+| Reduce-motion: no typewriter, no page slide | `Settings.reduce_motion` | `test_reduce_motion_shows_the_whole_page_immediately` |
+
+Captures for review live in `docs/media/intro_00a.png` / `intro_00b.png` (the arrival, at 0.9 s
+and 1.95 s) and `docs/media/intro_01.png` … `intro_08.png` (one per page), all rendered at ×1
+from the real scene:
+
+```bash
+godot --path . -s tools/screenshot.gd --resolution 1280x720 --audio-driver Dummy \
+  --display-driver wayland --rendering-method gl_compatibility -- \
+  --scene=res://scenes/ui/IntroCinematic.tscn --cinematic-page=5 \
+  --out=res://docs/media/intro_05.png --frames=4
+# the arrival: same command with --cinematic-prelude=1.95
+```

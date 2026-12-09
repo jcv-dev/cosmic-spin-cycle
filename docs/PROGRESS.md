@@ -186,3 +186,54 @@ Updated after every milestone/workstream. Times are local (America/Bogota).
 1. Human playtest of the 20-second test + tutorial with 5 strangers.
 2. Perf: move the atmosphere to a lower update rate or cut embers on the software renderer.
 3. M9: balance sim across four phases, Windows export preset, §8.2 A/B toggles.
+
+## 2026-12-09 — Meteor telegraph art (D064)
+
+- `fx_meteor` (32×44, 4 frames @12 fps, pivot `(15, 30)`) replaces the grey vector polygon
+  that the METEOR warning used to draw: faceted molten boulder + three-tongue plume. It is
+  in the frozen contract, the manifest, the provenance table and the previews.
+- `Hazard.gd` mounts it as an `AnimatedSprite2D` at the rock centre, shares the fall curve
+  and fade with the reticle, hides it on the strike, and keeps the flat polygon only as a
+  fallback when the sheet is missing.
+- Gates: `make_art` 30 sheets / 180 frames, `lint_sprites` 0 failures (0 new warnings),
+  GUT **747 tests / 10,227 asserts** green, `gdlint`/`gdformat` clean, import OK.
+- Open Design MCP not exposed in the agent session → Plan B (local `pxlib` pipeline),
+  recorded in D064 and `art/TOOLS.md`.
+
+## 2026-12-09 — Open Design MCP connected (D065)
+
+- The Open Design daemon now runs locally (`ghcr.io/nexu-io/od:latest`, 0.27.2) on
+  `127.0.0.1:7456` with host networking bound to loopback, and its stdio MCP server is
+  registered in the agent session as `open-design` (22 tools). Track B moves from Plan B to
+  Plan A for boards, viewer and critique; the local `pxlib` pipeline still owns every
+  shipped pixel.
+- Verified: `/api/health` 200, `tools/list` = 22, and a full
+  `create_project → write_file → get_file → delete_project` round-trip.
+- Still pending: register `art/DESIGN.md` as a design system + style board (Stage 1/G1),
+  and an image provider for Stage 3 concepts.
+
+## 2026-12-09 — Intro cinematic: the lore on screen (D066)
+
+- **Vesta's letter** (D068/D069): it opens with a 3 s prelude — Pip arriving at the desk,
+  grabbing the folded note and stepping aside — then shows eight pages the player turns by
+  hand, with no page timer anywhere. Shown on the first launch and replayable from the title's
+  new **HISTORIA** row. Paper, stamp, page tabs and tear line are generated in code and
+  palette-locked; each page pins a photograph of the real game art through its own
+  `SubViewport` + `Camera2D`.
+- Copy rewritten after owner review (D067): headline + explanation + joke per page, a page
+  counter, a dedicated `beat` page that teaches the rhythm grades with the HUD's own words,
+  and no lore term before it is explained.
+- Built from the shipped art: the room, the four drums, belts and shredders from
+  `data/layout.json`, the chute, Pip, the planet sheets, the sparkle FX, the wordmark and the
+  new `env_desk` (D070) the note lies on.
+- Pure logic in `scripts/logic/CinematicTimeline.gd` (pages, typing curve, text budget); the
+  scene only draws. Every frame is a function of the page state, so `seek_page(n)` and
+  `--cinematic-page` / `--cinematic-prelude` reproduce any frame exactly.
+- Chapter copy follows `docs/LORE.md` §2–§8 and §10 (uppercase, deadpan, no exclamation
+  marks, one signature: Vesta). `docs/LORE.md` §15 now lists the on-screen surfaces.
+- Title: seven rows now (HISTORIA is the third), row height 46 → 40; a new test measures the
+  column against the footer legend so it can never collide again.
+- Gates: `gdlint` clean, `gdformat` clean, 31 tests in the two letter suites plus 3 in
+  `test_app_flow`; full suite **783 tests / 14 465 asserts, all green** (the flaky
+  `test_player_feel` / `test_player_movement` pair stayed green in the last run).
+- Captures: `docs/media/intro_02.png` … `intro_08.png`.

@@ -1,0 +1,23 @@
+{
+  "id": "env_desk",
+  "frame_size": [
+    48,
+    32
+  ],
+  "scale": 4,
+  "pivot": [
+    24,
+    30
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 1,
+      "fps": 1,
+      "loop": true
+    }
+  },
+  "tier": "A",
+  "source": "art/src/env.py",
+  "note": "the shift desk: the letter needs something to lie on"
+}

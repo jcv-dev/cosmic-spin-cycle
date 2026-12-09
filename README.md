@@ -1,5 +1,7 @@
 # Cosmic Spin Cycle
 
+**Repositorio GitHub:** https://github.com/jcv-dev/cosmic-spin-cycle
+
 *Lavandería al Borde del Vacío* — a 2D pixel-art rhythm-arcade game for PC (Windows + Linux),
 built with **Godot 4.7**.
 
@@ -84,6 +86,9 @@ en la tapa verde antes de las **06:00** (480 s). Si la estabilidad del tejido c�
 | Pausa / volver | `Esc` | Start |
 
 **Sistemas que conviene conocer.**
+- **Carta de Vesta**: la primera vez que abres el juego, Vesta te deja una carta de ocho
+  páginas contando de dónde sale la lavandería y qué se juega esa noche. Se pasa con
+  `Espacio`, se vuelve con `←` y se cierra con `Esc`; se relee desde **HISTORIA** en el título.
 - **Dificultad** (Opciones → Dificultad): TRANQUILO, ESTÁNDAR o CAÓTICO. Cambia densidad de
   amenazas, daño, i-frames, velocidad de cintas, índice de vacío y tolerancia rítmica.
 - **Récords** (menú principal → RÉCORDS): top 10 por dificultad, guardado en tu equipo.
@@ -150,8 +155,8 @@ in-game frame is ~12.8 ms median on this llvmpipe box ([`docs/ENVIRONMENT.md`](d
 
 ## Entrega final
 
-**Autor de la implementación:** Juan Pablo Ante Suárez — 2140132.
-Design source (GDD): Juan Camilo Valencia — 2259459.
+**Autores del GDD:** Juan Pablo Ante Suárez — 2140132 y Juan Camilo Valencia — 2259459.
+**Implementación:** Juan Pablo Ante Suárez — 2140132.
 
 Binarios listos en `build/linux/cosmic-spin-cycle.x86_64` (75 MB) y
 `build/windows/cosmic-spin-cycle.exe` (110 MB); se regeneran con
@@ -194,7 +199,7 @@ create the repository and push.
 
 ## Credits
 
-Design source: *Cosmic Spin Cycle* GDD, Juan Camilo Valencia (Univalle). Music: HoliznaCC0
+GDD: *Cosmic Spin Cycle*, Juan Pablo Ante Suárez y Juan Camilo Valencia (Univalle). Music: HoliznaCC0
 (*BASSIC*, CC0). SFX: rubberduck *100 CC0 SFX* and bretbernhoft *General Household Sound
 Effects* (CC0). Art: adapted from Kenney CC0 packs (Planets, Roguelike/RPG, Pixel Platformer
 Industrial Expansion), with authored fallbacks documented in PROVENANCE. Font: Silkscreen

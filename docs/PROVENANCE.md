@@ -31,6 +31,7 @@ without network access.
 | `item_grime_16` | composed | kenney-planets `planet04.png` + kenney-roguelike `tile_0702.png` | Splat body from the planet crater mask (p68, 2 components), drip authored, crack network from the roguelike cracked plate (p22) clipped inside the splat. | `23231a0f144f9a46` |
 | `item_grime_24` | composed | same as item_grime_16 | Same transform sampled at 24x24. | `b9e22fd19c209d30` |
 | `item_grime_32` | composed | same as item_grime_16 | Same transform sampled at 32x32. | `a5feab92c4a2f900` |
+| `env_desk` | authored | — | The shift desk (48x32, bottom-centre pivot): no pack in `art/sources/` has top-down furniture, so it is authored in `pxlib` in the same plate language as the washers (treadplate seams, rivets, drawer faces, CHC sticker). Written for D070 so the letter's note has a table to lie on. | `2adf237c6fd432ad` |
 | `env_floor` | adapted | kenney-roguelike `tiles/tile_0692.png` | 16x16 bordered steel plate, luminance mapped onto the space ramp slots 1..3 so the deck stays dark; bevel reinforced with space_mid/space_haze; variants add one authored blemish. | `a7057e657044ab5b` |
 | `mach_washer` | composed | kenney-industrial `tiles/tile_0085.png` | Console plate cropped 12x8 at 1:1, luminance mapped to metal slots (0,1,1,2,3); chassis, porthole, water, hazard band and states authored around it. | `78b38e5d03f23ecf` |
 | `item_sock` | authored-fallback | kenney-roguelike sheet (inspected) | No 16x16 sock, cloth or laundry silhouette exists in the pack: the closest items are bags, pots and scrolls whose silhouettes read as the wrong object, and B2 makes silhouette identity. Authored instead; pattern masks (ring/stripe/spots) are authored geometry. | `22f89ae862ed2edc` |
@@ -42,6 +43,7 @@ without network access.
 | `fx_miss_puff` | authored | - | Metal smoke puffs, 12x12, 3 frames. | `9b7027b6ab5f9360` |
 | `fx_explosion` | authored | - | Rings + debris then smoke, 32x32, 6 frames. | `288458c42a75047d` |
 | `fx_bubbles` | authored | - | Three bobbing bubbles, 8x8, 3 frames. | `e22d3bfca80b7be2` |
+| `fx_meteor` | authored | - | Faceted low-poly boulder (9 flat facets, chipped flank) with molten fissures and a three-tongue flame plume plus sparks, 32x44, 4 frames. | `e3548f4e52305b65` |
 | `ui_holo_icons` | authored | - | Colour glyphs + pattern glyphs, 12x12, 7 single-frame anims. | `3c399df2f99c40ae` |
 | `ui_panel` | authored | - | 24x24 9-slice, corner 8, uniform border strips. | `80093242168ba47b` |
 | `ui_bar_stability` | authored | - | 96x10 frame with 8px segment ticks. | `1a136db1529bbb6f` |

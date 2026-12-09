@@ -28,6 +28,7 @@ Details, URLs, hashes and transforms: `docs/PROVENANCE.md`.
 | `env_belt_cap` | 16x16 | 1 | 1 | built | composed | authored portal + bracket |
 | `env_shredder` | 32x32 | 1 | 3 | built | composed | authored funnel + hazard band |
 | `env_chute` | 32x32 | 4 | 9 | built | composed | authored iris hatch |
+| `env_desk` | 48x32 | 1 | 1 | built | composed | authored shift desk (D070) |
 | `env_floor` | 16x16 | 3 | 3 | built | adapted | kenney-roguelike tile_0692 plate |
 | `env_room` | 320x180 | 1 | 1 | built | composed | authored top-down deck + trim + drains |
 | `fx_clean_sparkle` | 8x8 | 1 | 4 | built | authored | hand-authored pxlib geometry |
@@ -36,6 +37,7 @@ Details, URLs, hashes and transforms: `docs/PROVENANCE.md`.
 | `fx_miss_puff` | 12x12 | 1 | 3 | built | authored | hand-authored pxlib geometry |
 | `fx_explosion` | 32x32 | 1 | 6 | built | authored | hand-authored pxlib geometry |
 | `fx_bubbles` | 8x8 | 1 | 3 | built | authored | hand-authored pxlib geometry |
+| `fx_meteor` | 32x44 | 1 | 4 | built | authored | hand-authored pxlib geometry |
 | `ui_holo_icons` | 12x12 | 7 | 7 | built | authored | hand-authored UI geometry |
 | `ui_panel` | 24x24 | 1 | 1 | built | authored | hand-authored UI geometry |
 | `ui_bar_stability` | 96x10 | 1 | 1 | built | authored | hand-authored UI geometry |
