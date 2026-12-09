@@ -23,6 +23,10 @@ const FADE_S := 0.18
 const RESOLVE_GRACE_S := 0.75
 const DASHES := 12
 const ARC_DASHES := 9
+## The meteor body is the one hazard with a shipped sprite (D064); the reticle, its
+## shadow and the impact stay procedural so every telegraph shares one language.
+const METEOR_SHEET := "fx_meteor"
+const METEOR_ANIM := &"fall"
 
 var kind := Config.HazardKind.METEOR
 var angle := 0.0
@@ -32,6 +36,7 @@ var active_s := 0.5
 var _elapsed := 0.0
 var _active := false
 var _finished := false
+var _rock: AnimatedSprite2D = null
 
 
 ## Colour per kind, always paired with a shape so colour is never the only signal (B2).
@@ -54,6 +59,8 @@ func setup(kind_id: int, world_center: Vector2, strike_angle: float, telegraph_s
 	active_s = Config.beat_seconds(Config.PHASE_BPM[0])
 	position = world_center
 	z_index = 1
+	if kind == Config.HazardKind.METEOR:
+		_ensure_rock()
 	queue_redraw()
 
 
@@ -77,6 +84,8 @@ func _process(delta: float) -> void:
 	if _finished:
 		return
 	_elapsed += delta
+	if _rock != null:
+		_update_rock()
 	if _active and _elapsed >= active_s:
 		_finished = true
 		queue_free()
@@ -92,11 +101,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var color := kind_color(kind)
-	var alpha := WARNING_ALPHA
-	if _active:
-		alpha = ACTIVE_ALPHA
-	elif _elapsed > warning_s:
-		alpha = lerpf(WARNING_ALPHA, 0.0, (_elapsed - warning_s) / FADE_S)
+	var alpha := _telegraph_alpha()
 	match kind:
 		Config.HazardKind.VOID_VENT:
 			_draw_vent(color, alpha)
@@ -156,9 +161,19 @@ func _draw_meteor(color: Color, alpha: float) -> void:
 	var cross := radius * 0.5
 	draw_line(Vector2(-cross, 0), Vector2(cross, 0), Color(color, alpha * 0.9), LINE_W)
 	draw_line(Vector2(0, -cross), Vector2(0, cross), Color(color, alpha * 0.9), LINE_W)
-	var progress := _warning_progress()
-	var fall := lerpf(-320.0, 0.0, progress)
+	if _rock != null:
+		_rock.modulate = Color(1.0, 1.0, 1.0, alpha)
+		return
+	# No sheet (headless art pipeline not imported): flat palette fallback.
+	_draw_fallback_rock(radius, alpha)
+
+
+## Flat polygon rock used only when `fx_meteor` is unavailable, so the telegraph never
+## disappears (the same degrade-to-palette rule as every other visual node).
+func _draw_fallback_rock(radius: float, alpha: float) -> void:
+	var fall := _fall_offset()
 	var rock_radius := radius * 0.75
+	var progress := _warning_progress()
 	# Fiery trail: three tapered streaks behind the falling rock.
 	for i in range(3):
 		var t := float(i) / 3.0
@@ -170,7 +185,6 @@ func _draw_meteor(color: Color, alpha: float) -> void:
 			Color(Palette.YEL_3, alpha * (0.55 - 0.15 * t)),
 			3.0 - t * 1.5
 		)
-	# The rock itself: two tones, dark outline, slow rotation.
 	var spin := progress * 2.4
 	var rock := _rock_points(rock_radius)
 	var rotated := PackedVector2Array()
@@ -188,6 +202,39 @@ func _draw_meteor(color: Color, alpha: float) -> void:
 		maxf(rock_radius * 0.16, 2.0),
 		Color(Palette.METAL_0, alpha)
 	)
+
+
+## The shipped meteor sheet, scaled by the art scale and pivoted on the boulder centre.
+func _ensure_rock() -> void:
+	if _rock != null:
+		return
+	var node := AnimatedSprite2D.new()
+	node.name = "MeteorRock"
+	add_child(node)
+	if not SpriteSheet.configure(node, METEOR_SHEET, METEOR_ANIM):
+		node.queue_free()
+		return
+	_rock = node
+	_update_rock()
+
+
+## Fall path and fade are shared with the reticle: the rock lands exactly on the centre.
+func _update_rock() -> void:
+	_rock.visible = not _active
+	_rock.position = Vector2(0.0, _fall_offset())
+	_rock.modulate = Color(1.0, 1.0, 1.0, _telegraph_alpha())
+
+
+func _fall_offset() -> float:
+	return lerpf(-320.0, 0.0, _warning_progress())
+
+
+func _telegraph_alpha() -> float:
+	if _active:
+		return ACTIVE_ALPHA
+	if _elapsed > warning_s:
+		return lerpf(WARNING_ALPHA, 0.0, (_elapsed - warning_s) / FADE_S)
+	return WARNING_ALPHA
 
 
 ## Impact: scorch, blast streaks, shards, smoke, ring and flash, inside the active window.

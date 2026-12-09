@@ -1,0 +1,898 @@
+\documentclass[12pt,letterpaper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{tocloft}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{4pt}
+\setlength{\cftsecnumwidth}{2.8em}
+\setlength{\cftsubsecnumwidth}{3.4em}
+\renewcommand{\cftsecaftersnum}{.}
+\renewcommand{\cftsubsecaftersnum}{.}
+\setlist[itemize]{topsep=2pt,itemsep=1pt,parsep=0pt,leftmargin=1.4em}
+\setlist[enumerate]{topsep=2pt,itemsep=1pt,parsep=0pt,leftmargin=1.6em}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% Portada
+% ---------------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+
+  {\Large Universidad del Valle\par}
+  \vspace{1.0cm}
+  {\large Desarrollo de Videojuegos\par}
+  {\large Gisler Garcés\par}
+
+  \vspace{2.4cm}
+  {\Huge\bfseries Game Design Document\par}
+
+  \vspace{1.2cm}
+  {\LARGE\bfseries Cosmic Spin Cycle\par}
+  {\large Lavandería al Borde del Vacío\par}
+
+  \vfill
+  {\large Autores:\par}
+  \vspace{0.25cm}
+  {\large Juan Pablo Ante Suárez --- 2140132\par}
+  {\large Juan Camilo Valencia --- 2259459\par}
+  \vspace{1.4cm}
+  {\large 26 de noviembre de 2026\par}
+\end{titlepage}
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+\section{Visión General del Proyecto (La Punta del Iceberg)}
+
+\subsection{Título Provisional}
+
+Cosmic Spin Cycle (subtítulo comercial: \emph{Lavandería al Borde del Vacío}).
+
+\subsection{Estado Actual del Proyecto}
+
+El proyecto se encuentra en fase de \textbf{Preproducción Avanzada / Listo para
+Prototipado Vertical} (Vertical Slice) en el motor Godot Engine 4.x.
+
+\begin{itemize}
+  \item \textbf{Completado:} definición del bucle central (core loop), arquitectura de
+        nodos físicos y rítmicos, fórmulas de escalado de caos, condiciones de
+        victoria/derrota y catálogo base de entidades celestes.
+  \item \textbf{En progreso:} implementación del sistema de sincronización musical
+        mediante \code{AudioStreamPlayer}.\allowbreak
+        \code{get_playback_position()} y calibración de fuerzas de impulso en
+        cintas transportadoras (\code{Area2D}).
+  \item \textbf{Bloqueantes / riesgos técnicos:} ajuste fino de la latencia de audio
+        entre sistemas operativos (Windows/Linux) para garantizar que la ventana de
+        tolerancia rítmica (\emph{beat window}) se sienta justa sin penalizar al
+        jugador por desfases de hardware.
+\end{itemize}
+
+\subsection{Declaración de Concepto (Concept Statement)}
+
+Cosmic Spin Cycle es un juego arcade de acción, gestión espacial y ritmo para un
+jugador donde encarnas al encargado del turno nocturno de una lavandería
+intergaláctica. Debes clasificar planetas, lunas y calcetines estelares en las
+lavadoras correctas al compás de una banda sonora funk antes de que el ciclo de
+centrifugado desgarre el tejido del espacio-tiempo.
+
+\subsection{Género}
+
+Híbrido de \textbf{Acción Arcade de Gestión Caótica} (estilo \emph{Overcooked}) con
+\textbf{Mecánicas Rítmicas Activas} (estilo \emph{Crypt of the NecroDancer} /
+\emph{Hi-Fi Rush}) y simulación física 2D.
+
+\subsection{Público Objetivo}
+
+\begin{itemize}
+  \item \textbf{Perfil demográfico:} jugadores de 12 a 35 años que disfrutan de
+        sesiones rápidas, rejugables y de alta intensidad cognitiva.
+  \item \textbf{Afinidades:} fanáticos de juegos arcade frenéticos
+        (\emph{Overcooked!}, \emph{Moving Out}, \emph{Wilmot's Warehouse}) y títulos
+        con fuerte identidad musical (\emph{Rhythm Heaven}, \emph{Muse Dash}).
+  \item \textbf{Clasificación sugerida:} ESRB E (Everyone) / PEGI 3. Humor visual
+        absurdo sin violencia.
+\end{itemize}
+
+\subsection{Párrafo de Concepto y Propuestas Únicas de Venta (USPs)}
+
+En Cosmic Spin Cycle, el jugador controla a un empleado cósmico flotante dentro de
+una estación de lavado orbital durante una única jornada nocturna continua de
+8 minutos (dividida en fases de intensidad creciente). A través de cintas
+transportadoras magnéticas llegan cuerpos celestes sucios (planetas cubiertos de
+polvo de nebulosa, lunas manchadas de plasma y calcetines estelares) que deben ser
+atrapados, inspeccionados por color o patrón y lanzados dentro de lavadoras
+industriales de agujero negro antes de que se desborden o exploten.
+
+\textbf{Propuestas Únicas de Venta (USPs):}
+
+\begin{enumerate}
+  \item \textbf{Sincronización Rítmica Física:} las acciones ejecutadas al compás
+        del ritmo (\emph{on-beat}) multiplican la velocidad de lavado, otorgan
+        impulsos de lanzamiento teledirigidos y estabilizan las máquinas; fallar el
+        ritmo provoca vibraciones sísmicas que desestabilizan las cintas.
+  \item \textbf{Escalada Orgánica en un Solo Nivel:} en lugar de pantallas de carga
+        entre niveles tradicionales, el juego transcurre en una sola noche
+        ininterrumpida donde el escenario muta dinámicamente (se activan nuevas
+        cintas, se invierten flujos y aumenta el BPM de la música) conforme avanza
+        el reloj hacia la apertura del local.
+  \item \textbf{Física Celeste con Peso Diferenciado:} cada prenda cósmica posee
+        masa, inercia y propiedades físicas únicas (p.~ej., gigantes gaseosos que
+        rebotan, agujeros negros bebé que atraen objetos cercanos), obligando al
+        jugador a usar el entorno y el ritmo para manipularlos.
+\end{enumerate}
+
+\subsection{Experiencia del Jugador y Momentos Clave}
+
+El jugador experimenta una transición emocional desde la calma metódica
+(00:00 AM -- 02:00 AM) hacia un estado de flujo frenético y euforia rítmica
+(04:00 AM -- 06:00 AM).
+
+\begin{itemize}
+  \item \textbf{Minuto 0:30 (Primer contacto):} el jugador lanza su primer planeta
+        anillado al ritmo del bajo funk; la lavadora absorbe el planeta con un
+        impacto de percusión satisfactorio y expulsa una estrella limpia y
+        brillante.
+  \item \textbf{Minuto 3:30 (El primer pico de caos):} se enciende la cinta
+        transportadora sur y comienzan a llegar cargas mixtas (color + patrón)
+        mientras el BPM sube de 110 a 125. El jugador encadena tres lanzamientos
+        on-beat seguidos, activando el estado \emph{Supernova Spin} que limpia toda
+        una tanda al instante.
+  \item \textbf{Minuto 7:00 (La Carga Final -- Clímax):} suena la alarma de
+        apertura. Llega el Cúmulo Galáctico Sucio acompañado de una avalancha de
+        calcetines estelares. Con dos lavadoras al borde de la sobrecarga, el
+        jugador debe ejecutar un cierre rítmico perfecto para purgar la última
+        máquina justo cuando el reloj marca las 06:00 AM.
+\end{itemize}
+
+\subsection{Arte, Sonido y Música}
+
+\begin{itemize}
+  \item \textbf{Dirección visual:} estética 2D estilizada con alto contraste
+        (retro-futurismo cósmico). Fondos oscuros de espacio profundo
+        (\#0B0C10) que permiten leer instantáneamente las siluetas vibrantes y los
+        códigos de color de las prendas celestes y los indicadores rítmicos del
+        suelo.
+  \item \textbf{Dirección sonora:} banda sonora dinámica en tiempo real con pista
+        de bajo funk marcada, sintetizadores espaciales y percusión industrial
+        sincronizada con los tambores de las lavadoras. Efectos diegéticos
+        táctiles: chapoteos viscosos (\emph{squelches}) de calcetines estelares,
+        zumbidos magnéticos de cintas y campanas de microondas cósmico al finalizar
+        un ciclo.
+\end{itemize}
+
+\subsection{Plataforma Objetivo y Requisitos}
+
+\begin{itemize}
+  \item \textbf{Plataforma principal:} PC (Windows y Linux nativo).
+  \item \textbf{Requisitos mínimos:} procesador dual-core 2.0 GHz, 4 GB de RAM, GPU
+        compatible con OpenGL 3.3 / Vulkan 1.0, dispositivo de salida de audio con
+        latencia estándar ($< 50$ ms). Controles soportados: teclado y gamepad
+        (XInput/SDL).
+\end{itemize}
+
+\subsection{Competencia y Diferenciación}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{3.0cm}L{1.0cm}L{10.2cm}@{}}
+    \toprule
+    \textbf{Título} & \textbf{Año} & \textbf{Diferenciación de Cosmic Spin Cycle} \\
+    \midrule
+    \emph{Overcooked! 2} & 2018 &
+    Enfocado en multijugador cooperativo y recetas secuenciales; Cosmic Spin Cycle
+    está diseñado para un jugador y sustituye los tiempos de espera pasivos por
+    ejecución rítmica activa. \\
+    \addlinespace
+    \emph{Crypt of the NecroDancer} & 2015 &
+    Exige movimiento estrictamente cuantizado al pulso; nuestro juego permite
+    movimiento libre en todo momento, reservando el ritmo como multiplicador de
+    potencia y control de caos. \\
+    \addlinespace
+    \emph{Wilmot's Warehouse} & 2019 &
+    Clasificación espacial pausada por turnos; aquí la física continua de
+    \code{RigidBody2D} y las cintas transportadoras impiden acumular objetos
+    indefinidamente. \\
+    \bottomrule
+  \end{tabular}
+  \caption{Análisis competitivo y posicionamiento de mercado.}
+\end{table}
+
+\subsection{Monetización}
+
+Modelo \textbf{Premium de Pago Único} (Buy-to-Play) a un precio sugerido de
+\$4.99 USD en tiendas digitales (Steam / itch.io). Sin microtransacciones, cajas de
+botín ni anuncios.
+
+% ---------------------------------------------------------------------------
+\section{Objetivos del Jugador, Condiciones y Progresión}
+
+\subsection{Identidad y Premisa Narrativa}
+
+El jugador controla a \textbf{Pip}, un operario de limpieza interdimensional
+equipado con guantes gravitacionales. Al iniciar el turno a las 00:00 AM, la
+central térmica cósmica deposita la ropa sucia acumulada por las civilizaciones del
+universo. El objetivo es procesar toda la mercancía antes de que las puertas de la
+lavandería se abran al público a las 06:00 AM.
+
+\subsection{Bucles de Juego (Core Loop y Outer Loop)}
+
+\textbf{Bucle principal (Core Loop -- cada 3 a 8 segundos):}
+
+\begin{enumerate}
+  \item \textbf{Interceptar:} recoger un cuerpo celeste sucio de la cinta
+        transportadora (\code{RigidBody2D}) usando el tractor gravitacional.
+  \item \textbf{Identificar:} leer su atributo principal (color: rojo carmesí, azul
+        nebulosa, amarillo solar) y su atributo secundario (patrón: liso, anillado,
+        moteado).
+  \item \textbf{Lanzar al compás:} apuntar y arrojar el objeto hacia la lavadora
+        correspondiente presionando la acción en el pulso rítmico (\emph{beat}).
+  \item \textbf{Estabilizar / recolectar:} golpear rítmicamente la lavadora durante
+        su ciclo de centrifugado si entra en resonancia crítica, y expulsar la
+        prenda limpia hacia el ducto de entrega.
+\end{enumerate}
+
+\textbf{Bucle externo (Outer Loop -- 8 minutos de partida):} sobrevivir a las
+6 horas del turno nocturno (1 hora in-game $= 80$ segundos reales), gestionando la
+apertura progresiva de nuevas cintas transportadoras, adaptándose a cambios de
+tempo musical y completando la Carga Final.
+
+\subsection{Condiciones de Victoria (Win Conditions)}
+
+El jugador gana la partida si cumple simultáneamente los siguientes criterios al
+alcanzar los 480 segundos (06:00 AM):
+
+\begin{enumerate}
+  \item \textbf{Purga de la Carga Final:} procesar exitosamente al menos el 100\,\%
+        de los objetos pertenecientes a la oleada \emph{Final Load} (que inicia en
+        el minuto 07:00 / 05:15 AM) antes de que el temporizador de turno llegue a
+        00:00.
+  \item \textbf{Integridad estructural positiva:} mantener el medidor de
+        Estabilidad del Tejido Cósmico estrictamente mayor a 0\,\% al cierre del
+        turno.
+  \item \textbf{Ausencia de lavadoras críticas:} ninguna lavadora puede encontrarse
+        en estado de Colapso de Singularidad en el instante en que suena la campana
+        de apertura.
+\end{enumerate}
+
+\subsection{Condiciones de Derrota (Lose Conditions)}
+
+La partida termina inmediatamente en derrota (\emph{Desgarro Universal}) si ocurre
+cualquiera de las siguientes situaciones:
+
+\begin{enumerate}
+  \item \textbf{Colapso de estabilidad (0\,\%):} el medidor global de Estabilidad del
+        Tejido Cósmico (inicializado en 100\,\%) llega a 0\,\%. Este medidor
+        disminuye cuando:
+        \begin{itemize}
+          \item un objeto sucio cae al vacío al final de una cinta transportadora
+                sin ser recogido ($-8\%$);
+          \item se introduce una prenda en una lavadora de color o patrón
+                incompatible ($-12\%$);
+          \item una lavadora explota por sobrellenado o por ignorar una alerta de
+                centrifugado descontrolado ($-25\%$).
+        \end{itemize}
+  \item \textbf{Incumplimiento de la Carga Final:} el reloj alcanza las 06:00 AM
+        (480 segundos) y aún quedan objetos de la Carga Final sin lavar o dentro de
+        una lavadora con ciclo inconcluso.
+\end{enumerate}
+
+\subsection{Progresión Dinámica en un Único Nivel (Escalada de Caos)}
+
+La partida se estructura en 4 fases temporales continuas sin cortes de escena,
+donde la dificultad escala mediante parámetros matemáticos deterministas.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{2.6cm}L{2.0cm}L{2.1cm}L{1.0cm}L{7.1cm}@{}}
+    \toprule
+    \textbf{Fase} & \textbf{T. real} & \textbf{Reloj} & \textbf{BPM} &
+    \textbf{Modificadores activos y escalada} \\
+    \midrule
+    1. Apertura & 0:00--2:00 & 00:00--01:30 & 105 &
+    1 cinta activa (Norte). Solo prendas de color sólido (rojo, azul). Tasa de
+    aparición: 1 objeto cada 3,5 s. \\
+    \addlinespace
+    2. Flujo nocturno & 2:00--4:30 & 01:30--03:22 & 118 &
+    Se activa la cinta Sur. Aparecen objetos con patrón (anillado) y calcetines
+    estelares rápidos. Tasa: 1 objeto cada 2,4 s. \\
+    \addlinespace
+    3. Hora pico & 4:30--7:00 & 03:22--05:15 & 130 &
+    Cinta Oeste activa en sentido inverso. Lavadoras entran en Centrifugado
+    Turbulento cada 3 ciclos. Tasa: 1 objeto cada 1,7 s. \\
+    \addlinespace
+    4. Carga final & 7:00--8:00 & 05:15--06:00 & 142 &
+    Se detiene la generación aleatoria y entra el convoy jefe (\emph{Final Load}:
+    12 objetos pesados + 1 Núcleo de Galaxia). \\
+    \bottomrule
+  \end{tabular}
+  \caption{Tabla de progresión y escalada de dificultad del turno nocturno.}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Mundo del Juego y Física}
+
+\subsection{Organización Espacial de la Lavandería Orbital}
+
+El escenario es una sala rectangular simétrica de $1280 \times 720$ px vista desde
+una perspectiva cenital inclinada (top-down 2.5D):
+
+\begin{itemize}
+  \item \textbf{Perímetro de cintas transportadoras:} tres cintas magnéticas
+        (Norte, Sur, Oeste) bordean la sala y desembocan en trituradoras de vacío
+        si no se vacían a tiempo.
+  \item \textbf{Batería de lavadoras cósmicas:} cuatro máquinas industriales
+        ancladas en las esquinas interiores (dos de clasificación por color, dos de
+        clasificación por patrón o mixtas en fases avanzadas).
+  \item \textbf{Ducto central de entrega:} compuerta neumática en el centro exacto
+        de la sala donde se depositan los objetos ya lavados para sumar puntuación y
+        recuperar  $+3\%$ de estabilidad.
+\end{itemize}
+
+\subsection{Reglas Físicas del Entorno}
+
+\begin{itemize}
+  \item \textbf{Movimiento del jugador:} desplazamiento omnidireccional con
+        aceleración suave ($a = 2400\ \mathrm{px/s^2}$), velocidad máxima base
+        $v_{\max} = 340\ \mathrm{px/s}$ y fricción lineal baja
+        ($\mu = 0{,}12$) para simular gravedad reducida controlada por botas
+        magnéticas.
+  \item \textbf{Interacción gravitacional:} el jugador sostiene un único objeto a la
+        vez frente a sí a una distancia fija de 48 px, heredando parte de su
+        inercia. Al soltarlo, se aplica un impulso instantáneo $\vec{J}$ cuya
+        magnitud depende de la precisión rítmica.
+  \item \textbf{Colisiones entre prendas:} los objetos sucios son cuerpos rígidos
+        (\code{RigidBody2D}) que colisionan entre sí y con las paredes. Un
+        lanzamiento on-beat activa temporalmente la bandera de colisión selectiva
+        para atravesar objetos menores sin desviarse hacia la lavadora objetivo.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Interfaz de Usuario (UI/UX) y Controles}
+
+\subsection{Esquema de Controles}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{3.1cm}L{2.9cm}L{2.8cm}L{5.6cm}@{}}
+    \toprule
+    \textbf{Acción} & \textbf{Teclado / ratón} & \textbf{Gamepad} &
+    \textbf{Comportamiento} \\
+    \midrule
+    Moverse & WASD / flechas & Stick izquierdo &
+    Desplazamiento continuo en 8 direcciones. \\
+    \addlinespace
+    Apuntar & Cursor / dir. mov. & Stick derecho &
+    Define el vector de lanzamiento proyectado. \\
+    \addlinespace
+    Agarrar / lanzar & Espacio / clic izq. & Botón Sur (A/X) &
+    Si está libre, atrapa el objeto más cercano ($r \le 64$ px). Si sostiene uno,
+    lo lanza. \\
+    \addlinespace
+    Golpe rítmico (dash/tap) & Shift / clic der. & Botón Este (B/O) &
+    Impulso corto (120 px) o golpe estabilizador sobre una lavadora adyacente. \\
+    \bottomrule
+  \end{tabular}
+  \caption{Mapeo de controles estándar para PC y gamepad.}
+\end{table}
+
+\subsection{HUD Diegético y Pantalla}
+
+Para evitar la saturación visual durante el caos, la información crítica se integra
+en el espacio de juego:
+
+\begin{itemize}
+  \item \textbf{Anillo de pulso (around player):} un aro luminoso alrededor de los
+        pies del personaje se contrae hacia el centro en cada negra musical
+        (\emph{quarter note}), indicando visualmente la ventana exacta para ejecutar
+        acciones on-beat.
+  \item \textbf{Barra superior minimalista:} reloj digital del turno
+        (00:00 AM -- 06:00 AM), barra de Estabilidad del Tejido Cósmico
+        (0\,\%--100\,\%) y multiplicador de combo rítmico ($\times 1$ a
+        $\times 8$).
+  \item \textbf{Indicadores en lavadoras:} cada lavadora muestra un holograma
+        flotante con el icono de color/patrón requerido, un anillo circular de
+        progreso de lavado y un medidor de vibración que parpadea en rojo cuando
+        requiere estabilización rítmica.
+\end{itemize}
+
+\subsection{Flujo de Pantallas (Screen Flow)}
+
+\begin{enumerate}
+  \item \textbf{Pantalla de título:} fondo animado de la lavandería en reposo +
+        botón \emph{Iniciar turno}, \emph{Calibración de audio} (asistente de
+        10 segundos para ajustar el offset de latencia en milisegundos) y
+        \emph{Opciones}.
+  \item \textbf{HUD de partida:} pantalla única de juego con overlay de pausa
+        transparente (ESC).
+  \item \textbf{Pantalla de cierre de turno (victoria / derrota):} desglose
+        estadístico (prendas lavadas, precisión rítmica \%, combo máximo, rango
+        final de empleado: S, A, B, C) y botón de reinicio instantáneo
+        ($< 0{,}5$ s).
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\section{Sistemas y Características del MVP}
+
+\subsection{Sistema de Sincronización Rítmica (Beat Engine)}
+
+\begin{itemize}
+  \item \textbf{Propósito:} convertir cada lanzamiento y reparación en una decisión
+        rítmica gratificante sin bloquear la libertad de movimiento.
+  \item \textbf{Fórmulas matemáticas:} sea $t_{\text{audio}}$ la posición actual de
+        reproducción compensada por latencia, y
+        $T_{\text{beat}} = 60/\mathrm{BPM}$ la duración de un pulso en segundos. La
+        distancia temporal al pulso más cercano $\Delta t$ se define como:
+        \[
+          \Delta t = \min\!\left(t_{\text{audio}} \bmod T_{\text{beat}},\;
+          T_{\text{beat}} - \left(t_{\text{audio}} \bmod T_{\text{beat}}\right)\right)
+        \]
+\end{itemize}
+
+\textbf{Ventanas de evaluación:}
+
+\begin{itemize}
+  \item \textbf{PERFECTO} ($\Delta t \le 0{,}065$ s): fuerza de lanzamiento
+        $+40\%$, asistencia magnética hacia la boca de la lavadora más cercana
+        compatible, $+2$ al multiplicador de combo y reducción de 3 s en el tiempo
+        de lavado.
+  \item \textbf{BIEN} ($0{,}065 < \Delta t \le 0{,}130$ s): fuerza estándar, $+1$ al
+        combo, reducción de 1 s en el lavado.
+  \item \textbf{FUERA DE RITMO} ($\Delta t > 0{,}130$ s): lanzamiento sin asistencia
+        magnética, reinicio del multiplicador a $\times 1$ y $+15\%$ de acumulación
+        de turbulencia en la máquina receptora.
+\end{itemize}
+
+\subsection{Sistema de Lavadoras y Ciclos de Centrifugado}
+
+\begin{itemize}
+  \item \textbf{Capacidad y estados:} cada lavadora acepta hasta 3 objetos
+        compatibles simultáneamente. Una vez cargada o activada, entra en estado
+        \textsc{Washing} durante $t_{\text{wash}} = 8{,}0$ s base.
+  \item \textbf{Turbulencia de centrifugado:} al alcanzar el 50\,\% del ciclo en
+        fases avanzadas, la máquina puede entrar en estado \textsc{Turbulent}. Si el
+        jugador no realiza un Golpe Rítmico sobre la máquina en menos de 5,0 s (o
+        antes de 8 pulsos musicales), la lavadora explota, expulsando las prendas
+        sucias por toda la sala y restando 25\,\% de estabilidad.
+  \item \textbf{Limpieza completada:} al terminar el ciclo, la lavadora entra en
+        \textsc{Done} y expulsa los objetos limpios (brillantes y envueltos en
+        burbujas estáticas) que el jugador debe arrojar al Ducto Central.
+\end{itemize}
+
+\subsection{Cintas Transportadoras (Area2D)}
+
+Cada tramo de cinta es un nodo \code{Area2D} que aplica una velocidad constante
+$\vec{v}_{\text{belt}}$ sobre cualquier \code{RigidBody2D} dentro de su colisionador
+mientras no esté siendo sostenido por el jugador. En la fase 3, las cintas invierten
+su vector $\vec{v}_{\text{belt}}$ cada 16 compases tras una advertencia visual y
+sonora de 4 pulsos.
+
+% ---------------------------------------------------------------------------
+\section{Objetos del Juego (Catálogo de Prendas Cósmicas)}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{3.1cm}L{1.4cm}L{1.4cm}L{1.3cm}L{6.6cm}@{}}
+    \toprule
+    \textbf{Objeto} & \textbf{Masa} & \textbf{Lavado} & \textbf{Puntos} &
+    \textbf{Comportamiento físico especial} \\
+    \midrule
+    Planeta rocoso & 1,0 kg & 6,0 s & 100 &
+    Trayectoria lineal estable; rebote estándar ($e = 0{,}4$). \\
+    \addlinespace
+    Calcetín estelar & 0,3 kg & 4,0 s & 150 &
+    Muy ligero y rápido en cintas. Emite un sonido \emph{squelch} al agarrarlo. Si
+    cae al suelo sin ser lanzado a tiempo, se desliza aleatoriamente. \\
+    \addlinespace
+    Luna creciente & 0,8 kg & 7,0 s & 200 &
+    Trayectoria curva (efecto bumerán ligero) al ser lanzada fuera de ritmo. \\
+    \addlinespace
+    Gigante gaseoso & 2,2 kg & 10,0 s & 350 &
+    Ocupa 2 espacios en la lavadora. Alta elasticidad ($e = 0{,}85$); empujar uno
+    requiere lanzamiento on-beat para alcanzar velocidad plena. \\
+    \addlinespace
+    Núcleo de galaxia & 3,0 kg & 12,0 s & 1000 &
+    Objeto único de la Carga Final. Genera un campo gravitacional débil que atrae
+    calcetines cercanos mientras es transportado. \\
+    \bottomrule
+  \end{tabular}
+  \caption{Atributos y propiedades físicas de los objetos lavables.}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Documentación Técnica (Godot 4)}
+
+\subsection{Estructura de Escenas y Nodos}
+
+\textbf{\code{MainLevel.tscn}} (\code{Node2D}): nodo raíz que orquesta el reloj de
+turno (\code{ShiftManager}) y la cámara con sacudida rítmica (\code{Camera2D}).
+
+\textbf{\code{BeatConductor.tscn}} (\code{Node}): contiene el
+\code{AudioStreamPlayer} principal y emite señales globales
+(\code{beat_hit(beat_number)}, \code{measure_hit(measure_number)}) calculadas en
+\code{process(delta)} mediante:
+
+\noindent\begin{minipage}{\linewidth}
+{\footnotesize
+\begin{verbatim}
+var time = audio_player.get_playback_position() \
+           + AudioServer.get_time_since_last_mix() \
+           - AudioServer.get_output_latency() \
+           - user_calibration_offset
+\end{verbatim}
+}
+\end{minipage}
+
+\textbf{\code{ConveyorBelt.tscn}} (\code{Area2D}): utiliza \emph{linear velocity
+override} o aplicación de fuerza en \code{physics_process} sobre los cuerpos
+contenidos en \code{get_overlapping_bodies()}.
+
+\textbf{\code{LaundryItem.tscn}} (\code{RigidBody2D}): implementa
+\code{integrate_forces(state)} para gestionar el transporte magnético cuando está
+acoplado al jugador (\code{is_held = true}) sin romper la simulación física al
+soltarlo.
+
+\textbf{\code{CosmicWasher.tscn}} (\code{StaticBody2D}): máquina de estados finitos
+(\textsc{Idle}, \textsc{Washing}, \textsc{Turbulent}, \textsc{Done},
+\textsc{Broken}) con \code{AnimationPlayer} sincronizado a la frecuencia del beat
+para deformar el sprite (\emph{squash and stretch}) durante el centrifugado.
+
+\subsection{Estructura de Directorios}
+
+\noindent\begin{minipage}{\linewidth}
+{\footnotesize
+\begin{verbatim}
+res://
+|-- assets/
+|   |-- audio/                # Stems musicales (105, 118, 130, 142 BPM) y SFX
+|   |-- sprites/              # Atlas de planetas, calcetines, cintas y lavadoras
+|-- scenes/
+|   |-- entities/             # Player.tscn, LaundryItem.tscn, CosmicWasher.tscn
+|   |-- environment/          # ConveyorBelt.tscn, DeliveryChute.tscn
+|   |-- ui/                   # HUD.tscn, CalibrationModal.tscn, EndScreen.tscn
+|-- scripts/
+|   |-- autoload/             # BeatConductor.gd, GameState.gd
+|   |-- components/           # RhythmEvaluator.gd, MagneticGrabber.gd
+\end{verbatim}
+}
+\end{minipage}
+
+\subsection{Comandos de Depuración (Game Cheats)}
+
+Para agilizar las pruebas de balanceo en compilaciones de desarrollo
+(\code{OS.is_debug_build()}):
+
+\begin{itemize}
+  \item \textbf{F1:} avanzar el reloj del turno $+60$ segundos (salto directo entre
+        fases).
+  \item \textbf{F2:} restaurar Estabilidad del Tejido Cósmico al 100\,\%.
+  \item \textbf{F3:} forzar aparición inmediata de la Carga Final.
+  \item \textbf{F4:} activar modo Auto-Beat (todas las acciones se evalúan
+        automáticamente como PERFECTO).
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Expansiones Futuras y Preguntas Sin Resolver}
+
+\subsection{Ideas Post-MVP}
+
+\begin{itemize}
+  \item \textbf{Modo cooperativo local (2 jugadores):} división de roles donde un
+        jugador opera las cintas y clasificadoras y el segundo controla los cañones
+        de detergente estelar y estabilizadores.
+  \item \textbf{Turnos especiales (modificadores de nivel):} \emph{Turno en
+        gravedad cero} (los objetos flotan libremente sin cintas) y \emph{Turno de
+        tormenta solar} (apagones intermitentes donde solo los objetos y el anillo
+        rítmico emiten luz).
+\end{itemize}
+
+\subsection{Preguntas Sin Resolver (Pendientes de Prototipado)}
+
+\begin{enumerate}
+  \item \textbf{Transición musical entre fases:} ¿es preferible realizar un cambio
+        brusco de pista de audio al cambiar de BPM entre fases, o utilizar
+        transiciones mediante un compás puente de redoble de batería para evitar que
+        el jugador pierda el ritmo acumulado?
+  \item \textbf{Castigo por fallo rítmico:} actualmente lanzar fuera de ritmo solo
+        elimina la asistencia magnética y reinicia el combo. Se debe validar en
+        pruebas de usuario si esto es suficiente o si requiere una ligera
+        penalización de tiempo de lavado ($+1{,}5$ s).
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+% Secciones incorporadas en M9
+% ---------------------------------------------------------------------------
+
+\section{Amenazas Ambientales}
+
+\emph{Estas secciones (§9--§17) documentan los sistemas incorporados durante el
+Milestone 9 (M9) y extienden lo descrito en §2.5 y §3.2. La numeración continúa la
+del GDD original; cuando hay conflicto, este documento es la fuente única.}
+
+\subsection{Principio}
+
+El turno original solo castigaba decisiones del jugador: si jugabas bien, no podías
+perder. Para que el tejido cósmico sea una amenaza real y no un contador de errores,
+el nivel emite \textbf{una amenaza por compás como máximo}, \textbf{anunciada en el
+compás} y \textbf{resuelta en un beat}. Esquivar usa el mismo reloj que lanzar, así
+que el ritmo gobierna ambas cosas.
+
+\subsection{Catálogo Vigente}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{3.0cm}L{1.8cm}L{7.4cm}L{2.6cm}@{}}
+    \toprule
+    \textbf{Amenaza} & \textbf{Desde} & \textbf{Forma de peligro} & \textbf{Daño} \\
+    \midrule
+    \textbf{Fuga de vacío} & Fase 1 &
+    Disco de 72 px con campo gravitatorio de 170 px &
+    $-4$ / $-6$ / $-8$ \\
+    \addlinespace
+    \textbf{Micrometeorito} & Fase 2 &
+    Impacto en área de 56 px, golpea en el beat &
+    $-4$ / $-6$ / $-8$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Amenazas ambientales activas y su daño por impacto según dificultad.}
+\end{table}
+
+El \textbf{arco de pelusa} y el \textbf{bolsillo de gravedad} están implementados y
+testeados pero \textbf{fuera de rotación} hasta que su arte esté a la altura
+(D058). Reactivarlos es una línea en \code{HazardPlanner.enabled_kinds()}.
+
+\subsection{Reglas de Aparición}
+
+\begin{itemize}
+  \item Rejilla de 32 px dentro del \textbf{cuadro delimitado por los centros de las
+        cuatro lavadoras}; nunca en las columnas laterales ni detrás de las cintas.
+  \item Prohibido: cintas ($+24$ px), lavadoras y trituradoras ($+12$ px), ducto de
+        entrega (90 px), borde de la sala (40 px).
+  \item Al menos 120 px de la amenaza anterior y \textbf{24 px del jugador}.
+  \item Sin amenazas en los primeros 30 s ni durante el tutorial.
+\end{itemize}
+
+\subsection{Aviso y Resolución}
+
+Aviso de \textbf{3 beats} (TRANQUILO) o \textbf{2 beats} (ESTÁNDAR/CAÓTICO); nunca
+menos de 2, porque a 142 BPM un beat son 423 ms. El anillo se contrae durante el
+aviso y, al golpear, se convierte en una onda expansiva: el área de daño está
+pintada desde el primer frame.
+
+\subsection{Esquiva}
+
+Salir de la zona dentro de $\pm$\,\code{WINDOW_PERFECT_S} del golpe paga
+\textbf{+25 puntos} y alivia el índice de vacío. Salir antes es seguro pero no paga.
+Quedarse cuesta estabilidad.
+
+\subsection{La Fuga de Vacío como Pozo Gravitatorio}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{7.2cm}L{7.2cm}@{}}
+    \toprule
+    \textbf{Propiedad} & \textbf{Valor} \\
+    \midrule
+    Duración del campo & 3 beats \\
+    Radio de gravedad & 170 px \\
+    Arrastre sobre Pip & 155 px/s en el centro, caída lineal a 0 \\
+    Velocidad de Pip en el radio de daño & 55\,\% \\
+    Daño sostenido & un tick cada 0,5 s mientras siga dentro (i-frames de 1,0 s) \\
+    Planetas & fuerza de 780 px/s$^2$ $\times$ masa, misma caída \\
+    Núcleo & 30 px: un planeta a $\ge 120$ px/s que lo cruza \textbf{se traga}
+    ($-3$ estabilidad) \\
+    Núcleo de galaxia & no se traga (pieza única de la Carga Final) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Propiedades del pozo gravitatorio de la fuga de vacío.}
+\end{table}
+
+El arrastre se aplica como desplazamiento, no como velocidad: el rozamiento de
+marcha borraba la fuerza en pocos frames (D055). Un lanzamiento que cruza el pozo se
+curva y puede fallar el tiro; cuanto más cerca pasa, más se desvía.
+
+% ---------------------------------------------------------------------------
+\section{Índice de Vacío}
+
+\emph{Extiende §2.3 y §2.4.}
+
+Segunda barra, 0--100, \textbf{no letal}. Sube sola y salta con los errores de
+ritmo; baja al entregar limpio y al esquivar a tiempo. Al llenarse provoca un
+\textbf{colapso parcial} y vuelve a 55, no a 0: la deuda sigue visible.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{8.6cm}L{4.0cm}@{}}
+    \toprule
+    \textbf{Evento} & \textbf{$\Delta$} \\
+    \midrule
+    Paso del tiempo (fases 1$\to$4) & $+0{,}30$ / $+0{,}45$ / $+0{,}60$ / $+0{,}75$ por segundo \\
+    Entrega limpia & $-10$ \\
+    Esquiva perfecta & $-4$ \\
+    MISS de ritmo & $+8$ \\
+    Lavadora equivocada & $+6$ \\
+    Colapso & amenazas al doble durante 8 / 10 / 12 s, luego vuelve a 55 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Eventos que modifican el Índice de Vacío.}
+\end{table}
+
+Se dibuja como una tira de 4 px en el borde inferior de la cinta de objetivo, para
+no añadir otra placa al HUD.
+
+% ---------------------------------------------------------------------------
+\section{Dificultad}
+
+\emph{Extiende §2.5.}
+
+Tres presets persistentes en \code{user://settings.cfg}, elegibles en Opciones.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{5.2cm}L{2.7cm}L{2.7cm}L{2.7cm}@{}}
+    \toprule
+    \textbf{Perilla} & \textbf{TRANQUILO} & \textbf{ESTÁNDAR} & \textbf{CAÓTICO} \\
+    \midrule
+    Amenazas por compás & 0,25 & 0,5 & 1,0 \\
+    Beats de aviso & 3 & 2 & 2 \\
+    Daño por impacto & $-4$ & $-6$ & $-8$ \\
+    I-frames & 1,2 s & 1,0 s & 0,8 s \\
+    Intervalo de spawn $\times$ & 1,15 & 1,0 & 0,9 \\
+    Índice de vacío $\times$ & 0,7 & 1,0 & 1,35 \\
+    Ventanas rítmicas $\times$ & 1,15 & 1,0 & 0,95 \\
+    Colapso & 8 s & 10 s & 12 s \\
+    \bottomrule
+  \end{tabular}
+  \caption{Presets de dificultad y sus parámetros.}
+\end{table}
+
+ESTÁNDAR es $\times 1{,}0$ en spawn y ventanas: la simulación de 480 s sigue dando
+exactamente 98 apariciones y todas las medidas del repositorio siguen siendo
+válidas.
+
+% ---------------------------------------------------------------------------
+\section{Récords del Jugador}
+
+\emph{Extiende §2.2 y §4.3.}
+
+Tres tablas independientes, \textbf{top 10 por dificultad}, persistidas en
+\code{user://records.json} (archivo propio para que \emph{Restablecer} no borre los
+récords).
+
+Cada entrada: puntos, rango, precisión, combo máximo, entregadas, semilla, fecha y
+dificultad. Orden: puntos desc, precisión desc, el turno más antiguo primero. Se
+mostrará el top de la dificultad jugada en la pantalla final y una pantalla de
+récords desde el título.
+
+La pantalla de récords cuelga del título ($\leftarrow$ $\rightarrow$ cambia de
+dificultad, ESC vuelve) y la pantalla final añade una línea con el puesto alcanzado
+o \code{FUERA DEL TOP 10}. \code{best_score} y \code{best_rank} se conservan por
+compatibilidad con el título.
+
+% ---------------------------------------------------------------------------
+\section{Tipografía y Legibilidad}
+
+\emph{Extiende §4.2.}
+
+La escala original (56/40/28/20/16/14/12/10) dejaba el HUD en 12 px y las captions
+en 10 px, con el reloj como el elemento más grande. Nueva escala:
+\textbf{56/40/28/22/18/16/14/12}, con la estabilidad y el combo por encima del reloj
+en jerarquía. El texto del HUD se mantiene en una sola familia (Silkscreen) y una
+sola tinta por intención.
+
+% ---------------------------------------------------------------------------
+\section{Mezcla de Audio}
+
+\emph{Extiende §1.8 y §7.1.}
+
+\begin{itemize}
+  \item Bus \textbf{Loops} ($-10$ dB) para las máquinas y la cinta; \textbf{limiter}
+        en Master ($-3$/$-1$ dB) para que cuatro lavadoras, una explosión y la
+        alarma nunca clipeen.
+  \item \textbf{Ducking} de la música: $-3$ dB / 120 ms en un PERIODO perfecto y
+        $-4$ dB / 150 ms en un impacto de amenaza.
+  \item El loop de cada lavadora es posicional (\code{AudioStreamPlayer2D}), así que
+        las cuatro máquinas se separan en estéreo por su posición en la sala.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Octava Compuerta del Tutorial}
+
+\emph{Extiende §4.3 y §5.1.}
+
+Tras «entrega en la tapa» el tutorial añade \textbf{ESQUIVA EL VACÍO}: una fuga de
+vacío inocua se abre bajo Pip con 6 s de aviso y la compuerta se concede al salir
+del radio. No hace daño (las amenazas están desactivadas en modo tutorial) y enseña
+el sistema nuevo sin riesgo.
+
+% ---------------------------------------------------------------------------
+\section{Exportación}
+
+\emph{Extiende §1.9 y §7.2.}
+
+Presets \textbf{Linux} y \textbf{Windows Desktop} con el PCK embebido en el
+binario. \code{build/} queda fuera de git. El filtro de exportación deja fuera
+tests, fuentes de arte y documentación, pero \textbf{incluye
+\code{art/palette.json}}, que el juego lee en runtime.
+
+% ---------------------------------------------------------------------------
+\section{Estado de la Entrega}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{@{}L{4.6cm}L{2.5cm}L{6.5cm}@{}}
+    \toprule
+    \textbf{Sistema} & \textbf{Estado} & \textbf{Evidencia} \\
+    \midrule
+    §9 Amenazas & Implementado &
+    \code{HazardPlanner}, \code{HazardDirector}, \code{Hazard}, 718 tests \\
+    \addlinespace
+    §9.6 Pozo gravitatorio & Implementado &
+    tests de arrastre, freno, tick y tragarse planetas \\
+    \addlinespace
+    §10 Índice de Vacío & Implementado &
+    \code{VoidIndex}, barra en el HUD, tests de umbrales \\
+    \addlinespace
+    §11 Dificultad & Implementado &
+    \code{Config.DIFFICULTY_*}, Opciones, persistencia \\
+    \addlinespace
+    §12 Récords & Implementado &
+    \code{Leaderboard}, \code{RecordsScreen}, \code{records.json} \\
+    \addlinespace
+    §13 Tipografía & Implementado &
+    \code{UITheme}, capturas a $1280 \times 720$ \\
+    \addlinespace
+    §14 Mezcla de audio & Implementado &
+    \code{Settings} (Loops, limiter, ducking), \code{test_audio_buses} \\
+    \addlinespace
+    §15 Tutorial, 8 compuertas & Implementado &
+    \code{TutorialSteps}, \code{TutorialDirector}, tests de flujo \\
+    \addlinespace
+    §16 Exportación & Implementado &
+    \code{export_presets.cfg}, \code{build/linux}, \code{build/windows} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Estado de implementación de los sistemas documentados en §9--§16.}
+\end{table}
+
+Todo lo planificado para M9 queda implementado. Pendiente solo la publicación final
+del repositorio y la sustentación.
+
+\end{document}
