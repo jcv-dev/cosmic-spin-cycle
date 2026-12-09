@@ -30,6 +30,26 @@
 - Sprite nodes never rotate with physics bodies (no shimmer).
 - `ui_panel`: NinePatchRect, patch margin 8.
 
+## Open Design is connected (2026-12-09)
+
+Track B no longer runs on Plan B: the Open Design daemon is up on `http://127.0.0.1:7456`
+(container `open-design`, data in the `open_design_data` volume) and its stdio MCP server
+is registered in the agent session as `open-design`. Nothing in `assets/sprites/`,
+`data/layout.json` or the runtime changes — the local `pxlib` pipeline is still the only
+producer of shipped pixels (D065).
+
+What this unlocks, in AGENTS order: Stage 1 (art bible as a design system + style board),
+Stage 2 (1280×720 layout mockup), Stage 4 (sprite viewer for review), Stage 5 (`critique`
+passes). Still blocked: Stage 3 concept images, because no image provider is configured.
+
+Restart after a reboot or `docker stop`:
+
+```bash
+docker start open-design && curl -s http://127.0.0.1:7456/api/health
+```
+
+Exact `docker run` flags, the live tool list and the MCP wiring live in `art/TOOLS.md`.
+
 ## Open items for Track B
 
 1. Source and adapt Tier A sprites (A1). Keep the JSON contract exact; run
