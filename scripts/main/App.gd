@@ -12,6 +12,7 @@ extends Node
 signal screen_changed(screen: StringName)
 
 const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
+const INTRO_SCENE := "res://scenes/ui/IntroCinematic.tscn"
 const FIRST_RUN_SCENE := "res://scenes/ui/FirstRunPrompt.tscn"
 const PAUSE_SCENE := "res://scenes/ui/PauseOverlay.tscn"
 const END_SCENE := "res://scenes/ui/EndScreen.tscn"
@@ -53,6 +54,8 @@ func _ready() -> void:
 	_arm_qa_hook()
 	if boot == &"shift" or boot == &"tutorial":
 		start_shift(boot == &"tutorial")
+	elif boot == &"intro" or _should_play_intro():
+		show_intro()
 	else:
 		show_title(true)
 
@@ -82,6 +85,44 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- Public flow ------------------------------------------------------------
 
 
+## The intro cinematic: the lore once, on the first launch, or any time from HISTORIA.
+## Playing it is skippable from the first second; either ending lands on the title.
+func show_intro() -> void:
+	if _busy:
+		return
+	_busy = true
+	await _unload_level()
+	_clear_screens()
+	_play_ambient()
+	var intro := _instance(INTRO_SCENE)
+	if intro == null:
+		# No cinematic authored: never hold the boot hostage.
+		Settings.mark_intro_seen()
+		_busy = false
+		show_title(true)
+		return
+	_screen = intro
+	_ui.add_child(intro)
+	_connect_screen(intro, {"finished": _on_intro_closed, "skipped": _on_intro_closed})
+	_screen_name(&"intro")
+	_busy = false
+
+
+func _on_intro_closed() -> void:
+	Settings.mark_intro_seen()
+	show_title(false)
+
+
+## The intro only ever interrupts the first launch, and never a QA or screenshot run.
+func _should_play_intro() -> bool:
+	if Settings.intro_seen:
+		return false
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--qa=") or argument.begins_with("--out="):
+			return false
+	return true
+
+
 func show_title(instant: bool = false) -> void:
 	if _busy:
 		return
@@ -99,6 +140,7 @@ func show_title(instant: bool = false) -> void:
 		{
 			"start_requested": _on_title_start,
 			"tutorial_requested": _on_title_tutorial,
+			"history_requested": show_intro,
 			"options_requested": _on_title_options,
 			"calibration_requested": _on_title_calibration,
 			"records_requested": _open_records,
@@ -597,6 +639,8 @@ func _qa_after(delay: float, mode: String) -> void:
 		"tutorial_end":
 			Settings.mark_tutorial_completed()
 			show_title(true)
+		"intro":
+			show_intro()
 		_:
 			pass
 
@@ -605,6 +649,6 @@ func _boot_screen() -> StringName:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--autostart="):
 			var value := argument.trim_prefix("--autostart=")
-			if value == "shift" or value == "tutorial":
+			if value == "shift" or value == "tutorial" or value == "intro":
 				return StringName(value)
 	return &"title"
