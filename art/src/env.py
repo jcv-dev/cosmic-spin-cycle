@@ -133,6 +133,49 @@ def shredder_frame(step: int) -> Canvas:
 
 
 # --------------------------------------------------------------------------------------
+# env_desk — 48x32, the shift desk (D070)
+# --------------------------------------------------------------------------------------
+
+
+def desk() -> Canvas:
+    """A chunky industrial desk in the same 3/4 plate language as the washers.
+
+    It exists so a sheet of paper can lie *on* something: the letter's prelude puts Vesta's
+    note on this top face, and without it the note read as floating (D070).  The drawing
+    keeps a 1 px margin so the sel-out pass stays inside the 48x32 cell.
+    """
+    c = Canvas(48, 32)
+    # top slab: lit along the back edge so the surface reads as horizontal
+    c.rect(4, 5, 40, 13, "metal_2")
+    c.hline(5, 42, 5, "metal_3")
+    c.hline(5, 42, 6, "metal_3")
+    c.hline(5, 42, 17, "metal_1")
+    # treadplate seams
+    for x in range(6, 42, 6):
+        c.set(x, 9, "metal_1")
+        c.set(x + 1, 10, "metal_1")
+        c.set(x, 13, "metal_1")
+        c.set(x + 1, 14, "metal_1")
+    # front face with two drawers
+    c.rect(4, 18, 40, 9, "metal_1")
+    c.hline(5, 42, 18, "metal_2")
+    for dx in (7, 25):
+        c.rect(dx, 20, 15, 5, "metal_0")
+        c.hline(dx + 1, dx + 13, 21, "metal_2")
+        c.set(dx + 7, 23, "metal_3")
+    # CHC sticker, so the furniture belongs to the branch
+    c.rect(37, 20, 5, 4, "funk_teal")
+    c.set(38, 21, "funk_cyan")
+    c.set(39, 22, "funk_cyan")
+    # legs
+    for lx in (6, 37):
+        c.rect(lx, 27, 4, 3, "metal_0")
+        c.hline(lx, lx + 3, 27, "metal_1")
+    pxlib.outline(c, color="metal_0")
+    return c
+
+
+# --------------------------------------------------------------------------------------
 # env_chute — 32x32, iris hatch
 # --------------------------------------------------------------------------------------
 
@@ -389,6 +432,12 @@ def build(registry: pxlib.Registry) -> None:
     for index, name in enumerate(("variant_a", "variant_b", "variant_c")):
         floors.add(name, [floor_tile(index)], 1)
     registry.add(floors)
+
+    registry.add(
+        Sheet("env_desk", (48, 32), (24, 30), SOURCE,
+              note="the shift desk: the letter needs something to lie on").add(
+            "idle", [desk()], 1)
+    )
 
     registry.add(
         Sheet("env_room", (320, 180), (160, 90), SOURCE, allow_edge=True,

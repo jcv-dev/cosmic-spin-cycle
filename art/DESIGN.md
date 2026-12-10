@@ -112,6 +112,14 @@ accent per meaning; `ui_panel` is a 9-slice with uniform border strips (corner 8
 fill is neutral so the engine can tint it green→orange by threshold.  The logo is the
 built-in 5×7 bitmap font at ×2 plus a drum mark.
 
+The METEOR telegraph carries one real sprite: `fx_meteor` (32×44, 4 frames at 12 fps,
+pivot `(15, 30)` = boulder centre).  The boulder is low-poly — nine flat facets around a
+centre vertex, so the silhouette is stone, not a sphere — chipped on its right flank,
+with a dark crater, molten fissures (`hazard_orange` + `yel_2` core) and a white-hot top
+edge where the plume leaves it.  Three flame tongues (`hazard_orange` shell, `yel_2`
+core) plus a line of sparks read as motion.  The dashed reticle, its shadow and the
+impact stay procedural, as with the other hazards.
+
 ## 7. Timings
 
 idle 3–4 fps · run 10 · throw/strike 18 · belt scroll 8 · washing 8 · turbulent 14 ·

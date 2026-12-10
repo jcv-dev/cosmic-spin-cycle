@@ -6,11 +6,13 @@ extends Control
 ## screen, and one mission line states the goal in plain Spanish. Pure presentation — every
 ## row emits an intent signal and `App` decides what happens.
 ##
-## Focus order (keyboard and gamepad share it): INICIAR TURNO → TUTORIAL → CALIBRACIÓN DE
-## AUDIO → RÉCORDS → OPCIONES → SALIR. Mouse hover moves focus onto the hovered row.
+## Focus order (keyboard and gamepad share it): INICIAR TURNO → TUTORIAL → HISTORIA →
+## CALIBRACIÓN DE AUDIO → RÉCORDS → OPCIONES → SALIR. Mouse hover moves focus onto the
+## hovered row. HISTORIA replays the intro cinematic (`IntroCinematic`).
 
 signal start_requested
 signal tutorial_requested
+signal history_requested
 signal options_requested
 signal calibration_requested
 signal records_requested
@@ -25,10 +27,16 @@ const LEGEND_LINES: Array[String] = [
 	"ESC pausa · ENTER confirmar · flechas mover el foco",
 ]
 const MENU_ROWS: Array[String] = [
-	"INICIAR TURNO", "TUTORIAL", "CALIBRACIÓN DE AUDIO", "RÉCORDS", "OPCIONES", "SALIR"
+	"INICIAR TURNO",
+	"TUTORIAL",
+	"HISTORIA",
+	"CALIBRACIÓN DE AUDIO",
+	"RÉCORDS",
+	"OPCIONES",
+	"SALIR",
 ]
-## Typographic tiers (UX_RESEARCH §9, §13): one primary action, two secondary, two tertiary.
-const MENU_SIZES: Array[int] = [28, 20, 20, 16, 16, 16]
+## Typographic tiers (UX_RESEARCH §9, §13): one primary action, two secondary, four tertiary.
+const MENU_SIZES: Array[int] = [28, 20, 20, 16, 16, 16, 16]
 ## Tier 3 is dimmed by ink alpha, not by a darker palette slot: 82 % `metal_2` still measures
 ## ~5.2:1 on the plate, while `metal_1` would land at 3.9:1 and miss the 4.5:1 text floor.
 const MENU_INKS: Array[Color] = [
@@ -38,10 +46,12 @@ const MENU_INKS: Array[Color] = [
 	Color(Palette.METAL_3, 0.86),
 	Color(Palette.METAL_3, 0.86),
 	Color(Palette.METAL_3, 0.86),
+	Color(Palette.METAL_3, 0.86),
 ]
 const MENU_ACTIONS: Array[StringName] = [
 	&"start_requested",
 	&"tutorial_requested",
+	&"history_requested",
 	&"calibration_requested",
 	&"records_requested",
 	&"options_requested",
@@ -50,6 +60,7 @@ const MENU_ACTIONS: Array[StringName] = [
 const BUTTON_NAMES: Array[StringName] = [
 	"StartButton",
 	"TutorialButton",
+	"HistoryButton",
 	"CalibrationButton",
 	"RecordsButton",
 	"OptionsButton",
@@ -63,10 +74,11 @@ const TAGLINE_POS := Vector2(96, 266)
 const MISSION_CHIP := Rect2(96, 292, 480, 26)
 const PLATE_RECT := Rect2(96, 336, 560, 300)
 const MENU_X := 120.0
-const MENU_Y := 344.0
+const MENU_Y := 336.0
 const MENU_WIDTH := 512.0
-## 46 keeps six rows clear of the footer legend; the primary row still floors at 52.
-const MENU_ROW_HEIGHT := 46
+## 40 keeps seven rows clear of the footer legend at y = 650; the 28 px primary row still
+## grows past it on its own content. `test_menu_column_clears_the_footer_legend` pins it.
+const MENU_ROW_HEIGHT := 40
 const RECORD_RECT := Rect2(952, 32, 264, 92)
 const LEGEND_X := 96.0
 const LEGEND_Y := 650.0
@@ -485,7 +497,10 @@ func _menu_row(caption: String, size: int, ink: Color) -> Button:
 	var underline := ColorRect.new()
 	underline.name = "FocusUnderline"
 	underline.color = UITheme.ACCENT
-	underline.position = Vector2(46, MENU_ROW_HEIGHT - 10)
+	# The primary row is 28 px inside a 40 px row; a fixed y put the rule through the
+	# glyphs. Park it two pixels under the text box of each row instead.
+	var text_bottom := (MENU_ROW_HEIGHT + float(size)) * 0.5
+	underline.position = Vector2(46, maxf(MENU_ROW_HEIGHT - 10.0, text_bottom + 2.0))
 	underline.size = Vector2(label_width + 10, 2)
 	underline.visible = false
 	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE

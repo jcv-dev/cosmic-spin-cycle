@@ -21,6 +21,8 @@ var difficulty := Config.DIFFICULTY_DEFAULT
 var tutorial_completed := false
 var tutorial_skipped := false
 var first_run_done := false
+## The intro cinematic plays once, on the first launch, then never interrupts again.
+var intro_seen := false
 var best_score := 0
 var best_rank := ""
 
@@ -97,6 +99,7 @@ func load_settings() -> void:
 	tutorial_completed = bool(cfg.get_value("game", "tutorial_completed", false))
 	tutorial_skipped = bool(cfg.get_value("game", "tutorial_skipped", false))
 	first_run_done = bool(cfg.get_value("game", "first_run_done", false))
+	intro_seen = bool(cfg.get_value("game", "intro_seen", false))
 	best_score = int(cfg.get_value("game", "best_score", 0))
 	best_rank = String(cfg.get_value("game", "best_rank", ""))
 	_loaded = true
@@ -122,6 +125,7 @@ func save_settings() -> Error:
 	cfg.set_value("game", "tutorial_completed", tutorial_completed)
 	cfg.set_value("game", "tutorial_skipped", tutorial_skipped)
 	cfg.set_value("game", "first_run_done", first_run_done)
+	cfg.set_value("game", "intro_seen", intro_seen)
 	cfg.set_value("game", "best_score", best_score)
 	cfg.set_value("game", "best_rank", best_rank)
 	return cfg.save(PATH)
@@ -209,6 +213,15 @@ func mark_first_run_done() -> void:
 	settings_changed.emit()
 
 
+## The intro ran (finished or skipped): it must never interrupt a launch again.
+func mark_intro_seen() -> void:
+	if intro_seen:
+		return
+	intro_seen = true
+	save_settings()
+	settings_changed.emit()
+
+
 ## Stores the best rank/score shown on the title screen. Never invents a record.
 func record_result(points: int, rank_letter: String) -> void:
 	var changed := false
@@ -270,6 +283,7 @@ func reset_to_defaults() -> void:
 	tutorial_completed = false
 	tutorial_skipped = false
 	first_run_done = false
+	intro_seen = false
 	best_score = 0
 	best_rank = ""
 	save_settings()

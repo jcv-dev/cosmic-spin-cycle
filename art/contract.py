@@ -162,6 +162,13 @@ def _env_assets() -> dict[str, Asset]:
             family="env",
             note="pneumatic central hatch",
         ),
+        "env_desk": Asset(
+            size=(48, 32),
+            pivot=(24, 30),
+            anims={"idle": Anim(1, FPS["one"])},
+            family="env",
+            note="shift desk; the letter's prelude puts the note on its top face",
+        ),
         "env_floor": Asset(
             size=(16, 16),
             pivot=(8, 8),
@@ -192,6 +199,8 @@ def _fx_assets() -> dict[str, Asset]:
         "fx_explosion": Asset((32, 32), (16, 16),
                               {"play": Anim(6, FPS["explosion"], loop=False)}, "fx"),
         "fx_bubbles": Asset((8, 8), (4, 4), {"play": Anim(3, 8)}, "fx"),
+        "fx_meteor": Asset((32, 44), (15, 30), {"fall": Anim(4, 12)}, "fx",
+                           note="meteor hazard body: faceted boulder + flame plume"),
     }
 
 

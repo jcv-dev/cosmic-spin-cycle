@@ -1,0 +1,23 @@
+{
+  "id": "fx_meteor",
+  "frame_size": [
+    32,
+    44
+  ],
+  "scale": 4,
+  "pivot": [
+    15,
+    30
+  ],
+  "animations": {
+    "fall": {
+      "row": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": true
+    }
+  },
+  "tier": "A",
+  "source": "art/src/fx.py",
+  "note": "meteor hazard: faceted molten boulder + plume"
+}

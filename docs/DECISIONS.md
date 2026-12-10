@@ -606,3 +606,365 @@ binario, `build/` ignorado por git. Se excluyen tests, `.work`, fuentes de arte,
 `art/palette.json` **sí** se incluye porque `EnvironmentPalette` lo lee en runtime (sin él el
 build arrancaba con aviso y colores de reserva). Salidas: `build/linux/` (~75 MB) y
 `build/windows/` (~110 MB). Plantillas 4.7.2 instaladas en el perfil del usuario.
+
+## D063 — Lore canónico en `docs/LORE.md` (no vinculante para código)
+2026-12-09 · El juego tenía sistemas, nombres y voz, pero ninguna explicación de *por qué*
+se lava un planeta en un agujero negro. Se añade `docs/LORE.md` como biblia de ficción.
+
+- **Jerarquía**: GDD manda en mecánica y números; este log manda en overrides; `LORE.md`
+  manda en **nombre, tono y justificación diegética**. Ante conflicto, gana el GDD y se
+  corrige el lore.
+- **No vinculante**: el lore no introduce sistemas, flags, estados ni números. Ningún
+  `.gd`, escena o test cambia por este documento.
+- **Idea vertebral**: el espacio es un «Tejido» que se ensucia; lavar es borrar información
+  sucia (de ahí el agujero negro) y entregar es devolver un mundo limpio convertido en
+  estrella. El Tejido solo acepta trabajo a compás (si bemol, la nota real de los agujeros
+  negros), lo que justifica el sistema rítmico sin inventar nada nuevo.
+- **Nombres fijados**: Cooperativa de Higiene Cósmica (CHC), Sucursal Borde del Vacío,
+  Central Térmica Cósmica (ya en GDD §2.1), Vesta (jefa de turno saliente), Pip = operario
+  07, cláusula 4.2 del *Manual del Operario, tomo IV*.
+- **Excepción de idioma**: `docs/LORE.md` se escribe en español porque fija las cadenas que
+  el jugador lee (`TURNO CERRADO`, `DESGARRO UNIVERSAL`, `CLÁUSULA 4.2`). El resto de
+  `docs/` sigue en inglés (AGENTS §A1).
+- **Alcance del encargo**: solo documento. Llevar el lore a pantalla (captions de fase,
+  líneas de Vesta, libro de turnos) es trabajo aparte, con sus tests.
+- **Cambiar esto**: editar `docs/LORE.md` §10 (voz) y §9 (números) mantiene la coherencia;
+  cualquier nombre nuevo se registra también en el glosario §11.
+
+## D064 — El meteorito es un sprite (y deja de ser un polígono vectorial)
+2026-12-09 · El aviso del meteorito dibujaba la roca con `draw_colored_polygon` en gris
+`metal_1/metal_2`, con bordes suavizados por el rasterizador y sin relación con la paleta:
+era el único elemento del juego que no parecía pixel art (captura del propietario). Ahora
+la roca es la hoja `fx_meteor` (32×44, 4 fotogramas a 12 fps, pivote `(15, 30)`), autorada
+en `pxlib` y validada por `tools/lint_sprites.py`.
+
+- **Por qué un sprite y no un redibujado vectorial**: el pipeline de Track B exige píxeles
+  exactos, alfa binaria y la paleta de 30 colores; `draw_*` no da ninguna de las tres. La
+  hoja pasa las mismas nueve reglas que el resto del arte y se reconstruye byte a byte.
+- **Qué se queda procedural**: la sombra, el anillo de puntería que se cierra, la cruz y la
+  explosión de impacto. Los comparten todos los peligros (D045) y son telegrafía, no objeto.
+- **Composición**: roca low-poly de nueve facetas planas (una `red_3` de luz, `red_2` de
+  cuerpo, `red_1` de sombra), muesca en el flanco derecho, cráter con borde iluminado,
+  grietas `hazard_orange` con núcleo `yel_2`, borde superior blanco-caliente donde sale la
+  pluma y tres lenguas de fuego con chispas. 7 colores por fotograma (sin warnings).
+- **Degradación**: si la hoja no está importada, `Hazard.gd` conserva el polígono plano como
+  *fallback*, igual que el resto de nodos visuales (`ArtCatalog`/`SpriteSheet` → null).
+- **Cambiar esto**: el tamaño/pivote viven en `art/contract.py`; el dibujo en
+  `art/src/fx.py` (`meteor()`); el montaje en `Hazard.gd` (`_ensure_rock`, `_update_rock`).
+  Rebuild: `python3 tools/make_art.py && python3 tools/lint_sprites.py`.
+- **Open Design**: el MCP de Open Design no está expuesto en la sesión del agente (solo
+  Unity/Godot/Vercel), así que se aplicó el Plan B de AGENTS §B7.2-5: arte autorado con el
+  pipeline local determinista y revisión por `art/preview/`.
+
+## D065 — Open Design conectado (Plan A) vía Docker + MCP stdio
+
+2026-12-09 · `art/TOOLS.md` declaraba Plan B (AGENTS §B7.2-5) porque el MCP de Open Design
+no estaba expuesto. Ya está: el daemon corre en local y el servidor MCP stdio está
+registrado en la sesión del agente como `open-design` con 22 herramientas. Track A no
+cambia nada: el pipeline determinista de `pxlib` sigue siendo el dueño de los píxeles.
+
+- **Por qué Docker y no "desde fuente"**: AGENTS §B7.2 admite las dos; la imagen publicada
+  `ghcr.io/nexu-io/od:latest` (0.27.2) evita instalar pnpm 10.33 + Node 24 y compilar el
+  monorepo en esta máquina. El repo se clonó solo para leer los contratos del CLI/MCP.
+- **Por qué red host con bind a loopback**: el servidor MCP stdio **no** manda
+  `Authorization` y el daemon solo exime del `OD_API_TOKEN` a los pares de loopback
+  (`apps/daemon/src/server.ts`, middleware de §3.K1). Con el mapeo de puertos del bridge
+  las llamadas llegan desde la IP del gateway Docker y darían 401; con `--network host` y
+  `OD_BIND_HOST=127.0.0.1` llegan como `127.0.0.1`, quedan exentas y no hay que desactivar
+  la autenticación (`OD_DISABLE_API_AUTH`) ni repartir tokens. Nada escucha fuera de
+  loopback (`ss -ltn` → `127.0.0.1:7456`).
+- **Registro en el agente**: entrada `mcp["open-design"]` en
+  `~/.config/opencode/opencode.json`, tipo `local`, comando
+  `docker exec -i open-design node apps/daemon/dist/cli.js mcp --daemon-url http://127.0.0.1:7456`
+  (mismo esquema que escribe `od mcp install opencode`: `type`, `command[]`, `enabled`).
+  Backup de la config previa junto al archivo. Se eligió `docker exec` sobre instalar el
+  CLI en el host para no duplicar versiones.
+- **Datos**: volumen nombrado `open_design_data` → `/app/.od`, contenedor `--read-only`
+  con `--tmpfs /tmp`, `--restart unless-stopped`. Si el contenedor no está, las
+  herramientas MCP fallan con "daemon not reachable" y el resto del juego no se entera.
+- **Verificación**: `/api/health` 200, `/api/version` 0.27.2, `tools/list` = 22,
+  ida y vuelta `create_project → write_file → get_file → delete_project` OK.
+- **Pendiente (Stage 1/G1)**: registrar `art/DESIGN.md` como design system y exportar el
+  style board a `art/od/style_board.html`; no hay proveedor de imágenes configurado, así
+  que Stage 3 (conceptos) sigue bloqueado hasta que el humano ponga uno (nunca en el repo).
+- **Cambiar esto**: `docker stop open-design` y borrar la entrada `open-design` del
+  `opencode.json` vuelve a Plan B sin tocar arte ni código. Los comandos exactos están en
+  `art/TOOLS.md` → "Open Design daemon & MCP".
+
+## D066 — La cinemática inicial: el lore en pantalla con arte del propio juego
+
+2026-12-09 · `docs/LORE.md` §14 dejaba "si el lore debe entrar en pantalla" como decisión
+humana pendiente, con la regla de que cada superficie es una tarea aparte y con su test. Esta
+es la primera: una cinemática de apertura de 56 s y 7 planos (D067 la deja en **55 s y 8
+planos**, y reescribe el texto), montada con los sprites que
+el juego ya usa (`env_room`, las cuatro lavadoras, cintas y trituradoras desde
+`data/layout.json`, `env_chute`, `char_pip`, `item_rocky/moon/sock`, `fx_clean_sparkle`,
+`ui_logo`) y un bloque de subtítulos por plano.
+
+- **Por qué datos + funciones puras**: el guion, los tiempos y la máquina de escribir viven
+  en `scripts/logic/CinematicTimeline.gd`, sin escena, y `tests/unit/test_cinematic_timeline.gd`
+  los fija (cortes exactos, duración = suma de planos, tipografía dentro del marco, voz en
+  mayúsculas y sin exclamaciones según §10 del lore, el texto termina 0,5 s antes de cada
+  corte). La escena (`scripts/ui/IntroCinematic.gd`) solo dibuja: una composición por plano,
+  y un test comprueba que la lista de planos y la de composiciones son la misma.
+- **Por qué `seek()` y ni un tween**: todo el fotograma es función de un reloj
+  (`render_at(t)`), así que el arnés de capturas (`tools/screenshot.gd` +
+  `--cinematic-seek=`) reproduce cualquier segundo exacto y los tests leen el fotograma sin
+  esperar. Además el movimiento se apaga solo con `Settings.reduce_motion` (sin paneo, sin
+  flotación y subtítulo completo de golpe).
+- **Por qué una vez y con puerta trasera**: se guarda `Settings.intro_seen`; se reproduce en
+  el primer arranque y nunca más interrumpe. Para verla otra vez, la fila **HISTORIA** del
+  título (`history_requested` → `App.show_intro`). Saltar con ENTER/ESPACIO/ESC/clic emite
+  `skipped` y también marca la bandera: una cinemática vista a medias ya se vio.
+- **Por qué la fila 7 no rompe el título**: las filas pasan de 6 a 7 y `MENU_ROW_HEIGHT` de
+  46 a 40; `test_menu_column_clears_the_footer_legend` mide la columna y falla si vuelve a
+  chocar con la leyenda de controles.
+- **Por qué no toca `BeatConductor`**: el título no corre el reloj del turno. Los anillos de
+  pulso usan el tempo ambiente (105 BPM, el mismo stem de fase 1 que suena en el menú), no la
+  ventana de evaluación rítmica; la cinemática nunca puede alterar la partida.
+- **Qué NO cambia**: ningún sprite, ningún `data/layout.json`, ninguna constante del GDD. El
+  texto es contenido: si se cambia una línea, se cambia en `CinematicTimeline.SHOTS` y el test
+  de ancho/tipo avisa si no cabe.
+- **Cambiar esto**: `--autostart=intro` abre directo en la cinemática; `--qa=intro` la lanza
+  sobre `Main.tscn`. Para quitar la reproducción automática, borrar la rama
+  `_should_play_intro()` de `App._ready` (la fila HISTORIA sigue funcionando).
+
+## D067 — El guion de la cinemática se reescribe para que se entienda sin el lore
+
+2026-12-09 · Revisión del propietario sobre D066: «exageradamente críptico e incomprensible,
+por ejemplo lo de la cláusula, ¿cómo se supone que el jugador va a entenderlo?». Tenía razón:
+el guion daba por sabido el documento de lore. `CLÁUSULA 4.2` se citaba como si el jugador
+hubiera leído el manual, y frases como «el Tejido lo cobra» o «canta en si bemol» no decían
+qué pasaba en pantalla. La copia se reescribió entera; el tono (burocracia muerta, mayúsculas,
+sin sarcasmo) se queda.
+
+- **Estructura nueva de cada plano**: un `headline` (22 px, negrita) que dice **la única idea**,
+  y hasta **dos** `lines` (18 px) que la explican. Antes eran tres líneas del mismo tamaño y
+  ninguna era la principal. La etiqueta de página pasó a `3/8 · EL LOCAL`: le dice al jugador
+  que esto es una lista finita de ideas y no atmósfera.
+- **Regla de redacción (la que arregla el problema)**: ningún término del lore puede aparecer
+  antes de estar explicado en la misma frase. `«CLÁUSULA 4.2»` ahora va precedido de «un mundo
+  por viaje», y el si bemol va pegado a «a compás / fuera de compás» y a las tres notas del
+  HUD. Un test lo verifica sobre el texto real del guion.
+- **Plano nuevo `beat` (el quinto)**: un anillo que se cierra en cada negra, el retículo del
+  juego en el centro y las tres palabras que el HUD ya usa (`PERFECTO`, `BIEN`, `FUERA DE
+  RITMO`). Es el plano que enseña la mecánica central, con cadenas que ya existen en la partida.
+- **Humor**: sale de la logística, no del guiño. «JÚPITER ES UNA TOALLA. NADIE DISCUTE ESO.»
+  o «EL UNIVERSO SE ENSUCIA. Y LO HACE MUY BIEN.» No hay cuarta pared: se borró «no
+  preguntes», que era lo único que la rozaba.
+- **Duración**: 8 planos, **55 s** (antes 56 s en 7). Cada uno dura 6–8 s y el texto termina
+  0,5 s antes del corte; el test de tipografía garantiza que el titular acaba antes de que
+  empiece el cuerpo.
+- **Por qué no se añadió voz en off**: misma razón que D066 — no hay pista de voz grabada y el
+  texto basta; una voz sintética habría empeorado la legibilidad.
+- **Cambiar esto**: `CinematicTimeline.SHOTS` (texto y tiempos). Si un titular o una línea no
+  cabe, `test_captions_fit_the_frame_and_the_voice_rules` falla con el ancho medido.
+
+## D068 — La intro es una carta de Vesta, y la pasa el jugador
+
+2026-12-09 · Petición del propietario sobre D067: «me gusta la idea de que sea una carta que
+le manda Vesta, explicándole todo, y que las escenas no pasen solas, el jugador tiene que ir
+cambiándolas a mano». Cambia el formato, no el contenido: la cinemática deja de ser un vídeo
+y pasa a ser **el primer documento del juego**.
+
+- **Qué es ahora**: una hoja de papel A4 con membrete de la CHC, sello `TURNO 07`, línea de
+  corte, pestañas de página en el borde derecho y **una foto clavada con cinta** a la derecha.
+  Ocho páginas, una idea por página, y en la última Vesta firma: `— VESTA. YA ME FUI.`
+- **Nada avanza solo.** `ESPACIO`/`ENTER`/`→`/clic = pasar página, `←` = volver, `ESC` =
+  cerrar la carta. En la última página, pasar la cierra (`finished`); `ESC` siempre emite
+  `skipped`. `TURN_COOLDOWN_S = 0.22` evita que una pulsación larga o un doble clic salten dos
+  páginas, y `SKIP_GRACE_S = 0.6` evita que el clic que abrió la carta se coma la página uno.
+  El único reloj automático que queda es el de la máquina de escribir y el movimiento leve de
+  las fotos: **no hay temporizador de página** y un test lo comprueba (`advance(12 s)` deja la
+  página donde está).
+- **Texturas nuevas, generadas en código**: `paper_texture()` dibuja la hoja a 260×148 px de
+  arte (grano, dos dobleces) que se estira a 1040×592 (×4), con paleta estricta y un test que
+  recorre cada píxel y falla si aparece un color fuera de `Palette`. El resto del utilería
+  (sello, pestañas, línea de corte, cinta) son primitivas de `draw_*`, como el resto de la UI.
+  Nada se añade a `assets/sprites/` ni a `art/`: Track B sigue siendo dueño de los sprites.
+- **Las fotos son la escena real**, no capturas: cada página monta su composición con los
+  sprites del juego dentro de un `SubViewport` propio con `Camera2D`, así la carta y la partida
+  usan el mismo arte. El zoom de cámara se eligió para que `4 × zoom` sea entero (0.5, 0.75,
+  1.0): 2, 3 o 4 px de pantalla por píxel de arte, sin shimmer.
+- **Por qué `SubViewport` + `TextureRect` y no `SubViewportContainer`**: el contenedor no
+  dibujaba nada en la ruta de captura offscreen (la foto salía vacía); el patrón
+  `SubViewport` + `TextureRect` es el que ya usa el diorama del título y sí funciona.
+  El orden de dibujo es explícito: papel 0, marco 1, foto 2, tinta 3, velo 40.
+- **Copy acortada a la columna de la carta**: titular + 3 líneas de ≤45 caracteres. El ancho se
+  mide con la fuente real en el test (`MAX_TEXT_W = 500`), así que una línea que no quepa falla
+  en CI y no en pantalla.
+- **Cambiar esto**: `CinematicTimeline.SHOTS` (texto) y `PHOTO` / `GRIME_WORLDS` /
+  `GLOVE_CENTER` (encuadre). `--cinematic-page=N` abre la carta en la página N para capturas;
+  `App` la sigue mostrando en el primer arranque y desde la fila **HISTORIA**.
+
+## D069 — La carta empieza con Pip llegando al escritorio y recogiéndola
+
+2026-12-09 · Petición del propietario sobre D068: «¿puedes hacer la animación de Pip agarrando
+el papel antes de empezar a leerlo, llegando a un escritorio?». La carta ya no aparece sola:
+hay un **preludio de 3 s** que la justifica y la sitúa en el mundo.
+
+- **Qué se ve** (`PRELUDE_S = 3.0`): un escritorio dibujado con primitivas (pared, superficie,
+  charco de lámpara en tres elipses planas, una pila de toallas y una taza), una nota doblada
+  con membrete sobre la mesa, y Pip entrando corriendo desde la derecha (`run_side`) hasta
+  pararse al lado. A los 1,7 s cambia a `throw_side`, el guante dibuja un anillo cian que crece
+  hacia la nota, la nota se levanta 18 px (su sombra se queda en la mesa) y se desvanece; a los
+  2,6 s Pip se retira y se funde. A los 3 s la carta toma la pantalla con un fundido de 0,35 s.
+- **Todo es función del reloj del preludio** (`_prelude_t`): no hay tweens ni aleatoriedad, así
+  que una llegada saltada y una vista dejan el mismo fotograma, y el arnés de capturas puede
+  pedir un instante exacto con `--cinematic-prelude=<segundos>`.
+- **El jugador no espera**: cualquier tecla (ESPACIO/ENTER/→/←/clic) o `ESC` salta el preludio
+  y abre la página uno. `ESC` **no** cierra la carta durante el preludio: todavía no se ha leído
+  nada y no sería un cierre intencionado. Con `reduce_motion` el preludio no existe (se entra
+  directo a la página uno).
+- **Sin arte nuevo**: el escritorio, la nota, el guante y el destello son `draw_*` con la paleta;
+  Pip es el `char_pip` que ya existía. Nada toca `assets/sprites/` ni `art/`.
+- **Nota sobre el tamaño del archivo**: `IntroCinematic.gd` pasa a ~1280 líneas (un constructor
+  por página + el preludio). Se subió `max-file-lines` a 1350 en `.gdlintrc` con la razón
+  escrita, como ya se hizo con `RoomDressing`; si crece más, el siguiente paso es mover los
+  constructores de página a un `LetterScenes.gd`.
+- **Cambiar esto**: `PRELUDE_S`, `PRELUDE_RUN_END_S`, `PRELUDE_GRAB_S`, `PRELUDE_EXIT_S`,
+  `PIP_STOP_X`, `CARD_AT` y `CARD_SIZE` en `IntroCinematic.gd`.
+
+## D070 — La mesa es un sprite (`env_desk`) y el escritorio deja de ser una superficie vacía
+
+2026-12-09 · Revisión del propietario sobre D069: «pon una mesita, parece que estuviera en el
+aire». La nota del preludio flotaba porque debajo solo había una elipse de luz dibujada con
+`draw_*`; no había objeto que la sostuviera.
+
+- **`env_desk`, sprite nuevo (48×32, pivote abajo-centro)**: chapa con juntas de treadplate,
+  dos cajones con tirador y una pegatina teal de la CHC, con `sel-out` en `metal_0`, en el
+  mismo lenguaje de placas que las lavadoras y el triturador. Se autoró con `pxlib` en
+  `art/src/env.py` y pasa el contrato y el linter como cualquier hoja de Tier A
+  (`lint_sprites` 31/31, 0 fallos). No se adaptó de los packs CC0 porque **ninguno tiene
+  mobiliario cenital**: son tiles de plataformas lateral y se leerían como otra cosa.
+- **Composición**: el sprite entra en el `Prelude` antes que la nota y que Pip, así que el
+  orden del árbol es la profundidad y no hace falta tocar `z_index`. La nota queda **dentro de
+  la cara superior** de la mesa y un test lo mide con el pivote y la escala reales
+  (`test_the_letter_opens_with_pips_arrival`), así que no puede volver a flotar sin que falle.
+- **Qué se quitó**: la pila de toallas y la taza que se dibujaban sueltas sobre la superficie
+  ancha (eran justo lo que parecía colgado en el aire). Queda el charco de lámpara, ahora
+  centrado en la mesa, para que la luz y el mueble coincidan.
+- **Contrato**: `env_desk` se registra en `art/contract.py`, `art/MANIFEST.md` y
+  `docs/PROVENANCE.md` (autoría propia, sin fuente externa). Rebuild:
+  `python3 tools/make_art.py && python3 tools/lint_sprites.py && python3 tools/preview.py`.
+- **Open Design**: el daemon sigue arriba y el servidor MCP responde (22 herramientas
+  verificadas con un handshake stdio), pero esta sesión de OpenCode perdió el enlace y las
+  herramientas ya no están expuestas; hay que reiniciar la sesión para recuperarlas. Aun así
+  Open Design **no es una fuente de sprites** (es un espacio de diseño: HTML, boards,
+  crítica); el sprite correcto tenía que salir del pipeline determinista del repo, como
+  manda AGENTS §B7.3.
+
+## D071 — La llegada tiene diálogo, la carta sube desde abajo y Pip no se mueve hasta leerla
+
+2026-12-09 · Petición del propietario sobre D069/D070: «haz una caja de diálogo cuando llega al
+libro, antes de recogerlo», «que el libro venga desde abajo», «el personaje no debe moverse
+hasta que el libro esté leído» y, al cerrarlo, «Pues tocará ir» antes de salir de pantalla.
+
+- **Estados explícitos**: `arrive → dialogue → opening → letter → closing → farewell → exit`.
+  Nada avanza solo salvo la llegada y la subida/bajada del papel; el diálogo y las páginas los
+  pasa el jugador. `forward()` hace una cosa por estado y `advance()` solo mueve los relojes de
+  `arrive`, `opening`, `closing` y `exit`.
+- **Diálogo antes de recoger nada**: `CinematicTimeline.DIALOGUE` guarda las cinco cajas y
+  `IntroCinematic._build_dialogue()` dibuja una sola caja con placa `PIP`, texto a 18 px y
+  «ESPACIO CONTINUAR». ESPACIO/ENTER/→/clic pasan una caja; la quinta (`Leamos...`) abre la
+  carta. ESC salta la intro completa, como el resto de la pantalla.
+- **Texto corregido, no copiado a ciegas**: «Ya he 648 hojas de vida» → «Ya he enviado 648
+  hojas de vida»; «cúando» → «cuándo»; la interrogación/exclamación mezclada se separa en dos
+  preguntas. El resto del chiste (648, `&%=$%`, La Hegemonía, Abelardus) se conserva.
+- **El libro sube desde el fondo**: toda la carta vive ahora en `LetterLayer` (papel, tinta,
+  foto, pestañas, sombra, hint) y `_book_t` mueve la capa de `y=720` a `y=0` en 0,65 s. Al
+  cerrar la última página se invierte en 0,50 s; no hay fundido a negro que tape la subida.
+- **Pip quieto**: `_render_prelude()` solo mueve a Pip en `arrive` y en `exit`. En `dialogue`,
+  `opening`, `closing` y `farewell` su x es `PIP_STOP_X`; la salida (`PIP_LEAVE_X = -180`) no
+  se alcanza hasta que el jugador pasa la caja «Pues tocará ir.». Un test compara la x antes y
+  después del cierre.
+- **Caja de despedida**: tras `closing` aparece la misma caja con `TIMELINE.FAREWELL`; el
+  siguiente ESPACIO pone `exit`, Pip corre fuera y solo entonces se emite `finished`.
+- **Reduce-motion**: conserva el diálogo (es texto, no adorno) pero salta subida, bajada y
+  salida; `seek_page()` sigue siendo el atajo de QA.
+- **Arnés**: `--cinematic-dialogue=N`, `--cinematic-opening=t` y `--cinematic-farewell`
+  reproducen cajas y tránsitos exactos además de `--cinematic-prelude` / `--cinematic-page`.
+- **Tamaño**: `IntroCinematic.gd` pasa a ~1 480 líneas; `max-file-lines` sube a 1 550 con la
+  razón escrita. Si vuelve a crecer, toca mover constructores de página a `LetterScenes.gd`.
+- **Cambiar esto**: `DIALOGUE_RECT`, `LETTER_RISE_S`, `LETTER_CLOSE_S`, `EXIT_S`, `PIP_LEAVE_X`
+  en `IntroCinematic.gd`; las frases en `CinematicTimeline.DIALOGUE` / `FAREWELL`.
+
+## D072 — La carta suena a empresa que te está haciendo un favor por obligarte
+
+> D073 reescribe esta copia por completo (propaganda imperial). Esta entrada queda como
+> registro del proceso, no como el texto vigente.
+
+2026-12-09 · Revisión del propietario sobre el texto de la carta: «que no parezca escrito por
+una IA» y «que se sienta que te están forzando al trabajo con alegría, como si fuera un honor».
+
+- **Diagnóstico**: la versión anterior era correcta pero genérica — tres líneas de tamaño
+  parecido, paralelismos limpios, abstracciones («el tejido lo cobra», «canta en si bemol») y
+  remates que explicaban el chiste. Eso es justo el patrón que las guías de escritura
+  identifican como señal de IA: énfasis abstracto, estructuras «no solo… sino también», regla
+  de tres y conclusiones que subrayan su propia importancia
+  ([Wikipedia:Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing),
+  [Vrid: 27 red flags](https://vrid.ai/blog/signs-of-ai-writing)).
+- **Qué se hizo**: sustituir adjetivos por datos concretos (648 hojas, tres cintas, cuatro
+  tambores, tres toneladas, cláusula 4.2, auditoría), mezclar frases largas y de cuatro
+  palabras, usar registro administrativo y «usted», y dejar que la obligación se diga sola:
+  «USTED FUE SELECCIONADO», «ES UN PUESTO DE HONOR», «ACERTAR ES OBLIGATORIO», «GRACIAS POR SU
+  ENTUSIASMO», «LA 4.1 SE PERDIÓ EN UNA AUDITORÍA».
+- **Lo que se eliminó**: «no solo… sino también», «sumérjase», «testimonio», «en constante
+  evolución», «es más que», «descubra», «un viaje», «en el mundo de». Un test
+  (`test_the_letter_copy_avoids_the_usual_ai_tic_list`) falla si vuelven.
+- **También se arregló el test de ancho**: medía el titular con la fuente normal mientras la
+  escena lo dibuja en negrita; por eso la página 4 («CADA TAMBOR ES UN AGUJERO NEGRO.») pasaba
+  el test y se cortaba bajo la foto. Ahora mide `UITheme.font_bold()` y el titular nuevo
+  («UN AGUJERO NEGRO DE BOLSILLO.») entra completo.
+- **Tono**: la carta no pide permiso. La empresa llama «oportunidad» a la obligación, felicita
+  a Pip por haber sido elegido y firma con «VESTA. YA ME FUI.». El jugador entiende que acepta
+  porque no tiene plata, no porque sea un honor.
+- **Cambiar esto**: `CinematicTimeline.SHOTS`; el test de tics y el de ancho fallan si el texto
+  vuelve al registro genérico o se sale de la columna.
+
+## D073 — La carta es un reglamento imperial, no una lista de eslóganes
+
+2026-12-09 · Tercera revisión del propietario: «sigue pareciendo de IA; reescríbelo desde
+cero y documenta cómo se hace que un texto suene natural». Tenía razón otra vez: cambiar
+«honor» por «Imperio» no arreglaba el problema.
+
+- **Qué era IA-like**: las ocho páginas eran listas de frases cortas y equilibradas, con un
+  remate ingenioso por página. Eso es el patrón que las guías señalan como generado:
+  regla de tres, paralelismos limpios, conclusiones que subrayan su propia importancia y
+  cero textura de dominio ([Wikipedia:Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)).
+- **Qué se hizo en su lugar**: escribir **el documento que un burócrata escribiría**, no el
+  resumen bonito del documento. La carta es ahora el *Reglamento de Higiene Cósmica* (edición
+  única autorizada): cada página es un artículo, con sintaxis legal, incisos, remisiones y
+  consecuencias. El chiste sale de aplicar el reglamento a Júpiter, no de un chiste por línea.
+- **Reglas de escritura aplicadas**: sustantivos concretos y números (`Anexo C`, `00:00`,
+  `06:00`, `cláusula 4.2`, `tres cintas`, `cuatro tambores`); frases de longitud desigual
+  (una de 14 palabras, otra de 5); voz de institución que no duda; redundancia administrativa
+  («a los efectos», «no procede», «se sanciona»); nada de «no solo… sino también», «sumérjase»,
+  «testimonio» ni finales que expliquen el chiste.
+- **Cuatro líneas por página**: el cuerpo pasa de 3 a 4 líneas (`MAX_BODY_LINES = 4`) para que
+  quepa un párrafo legal real, no una lista. Las cuatro líneas caben antes de la firma porque
+  el último renglón queda en `y = 330` y la firma en `y = 344`.
+- **Textos nuevos** (extracto):
+  - `ART. 1.º — «SUCIEDAD»: RESIDUO ESTELAR O CIVIL ADHERIDO A UN MUNDO. SU ERRADICACIÓN CORRESPONDE AL OPERARIO DESIGNADO. EL IMPERIO MIRA.`
+  - `ART. 2.º — PLANETAS, LUNAS Y COMETAS ENTRAN POR LA CINTA. JÚPITER ES UNA TOALLA (ANEXO C). LA CLASIFICACIÓN ES IRREVOCABLE. POR ORDEN IMPERIAL.`
+  - `ART. 5.º — TODO TAMBOR CANTA EN SI BEMOL. A COMPÁS, LA CARGA PESA MENOS Y LAVA ANTES. FUERA DE COMPÁS, EL TEJIDO PRESENTA DENUNCIA IMPERIAL.`
+  - `ART. 8.º — TURNO DE 00:00 A 06:00. A LAS SEIS, INSPECCIÓN. LO NO ENTREGADO SE DESGARRA. ES LA LEY: «DESGARRO UNIVERSAL». NO ES ACCIDENTE.`
+- **Membrete y firma**: `COOPERATIVA IMPERIAL DE HIGIENE CÓSMICA` / `DIRECCIÓN IMPERIAL ·
+  SUCURSAL BORDE DEL VACÍO`; firma `— VESTA. YA ME FUI. CUMPLA.` El sello `CHC / TURNO 07`
+  se queda.
+- **Tests**: el de tono exige `OPERARIO`, `IMPERIO`, `ORDEN`, `LEY` e `INSPECCIÓN`; el de
+  tics de IA sigue; el de ancho mide la negrita real y las cuatro líneas nuevas caben.
+- **Cambiar esto**: `CinematicTimeline.SHOTS` y los tres textos de cabecera en
+  `IntroCinematic.gd`.
+
+## D074 — La raya de INICIAR TURNO estaba dentro del texto
+
+2026-12-09 · El propietario señaló que el subrayado de `INICIAR TURNO` aparecía en mitad de
+las letras. La fila mide 40 px y la primera etiqueta usa 28 px; la raya estaba fija en
+`y = 30`, así que caía sobre la parte baja de los glifos. Ahora se calcula desde la caja de
+texto de cada fila (`(alto + tamaño)/2 + 2`) y queda dos píxeles debajo. Las filas de 20 px
+conservan la raya a 32 px y las de 16 px a 30 px, sin cambiar el ritmo del menú.
+
+- **Test**: `test_focus_underline_sits_below_the_row_text` mide la fila de 28 px y falla si la
+  raya vuelve a subir.
+- **Captura**: `docs/media/menu_title.png` actualizada.
