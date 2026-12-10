@@ -997,8 +997,10 @@ el diagnóstico y el plan P0/P1; esta entrada registra cómo se implementó y qu
   acto `explosion` (shake 0.50 + hitstop 0.08 + flash + duck); `TURBULENT` (2) conserva su
   shake pequeño de 0.22. La explosión dejó de sonar en `CosmicWasher` y ahora la enruta
   `MainLevel` por el bus, para que prioridad, duck y supresión sean globales.
-- **Combo**: ×4 y ×8 añaden una capa (`ui_click` con pitch por semitono, cap quinta) y un
-  `washer_done` bajo en ×8; no suena en cada punto. La ruptura es el tick descendente del MISS.
+- **Combo**: ×4 y ×8 añaden una capa con un sample distinto al del grado (`washer_done` con
+  pitch por semitono, cap quinta) y ×8 suma una segunda voz (`squelch_grab`); no suena en cada
+  punto. La ruptura es el tick descendente del MISS. El combo no puede reutilizar `ui_click`:
+  el guard de 40 ms se lo comería justo después del tick de grado.
 - **Basura / atasco**: el shredder pone un chip local `−10` (leído de Config), 3 puffs y un
   thud, deduplicado 250 ms por boca. El atasco ya no reutiliza `washer_explode`: usa
   `turbulent_alarm` por el bus, conserva el chip `−12`, el buzz visual y el contador de

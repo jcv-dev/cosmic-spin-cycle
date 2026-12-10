@@ -198,3 +198,35 @@ func test_play_reads_the_live_reduce_motion_setting() -> void:
 	assert_true(FeedbackBus.play(&"grade", {&"grade": GRADE.PERFECT}))
 	assert_almost_eq(float(Juice.trauma), 0.0, 0.0001, "motion is cut before it reaches Juice")
 	assert_eq(FeedbackBus.played_count, 1, "the audio still plays")
+
+
+# --- combo layer must survive the grade tick (D075 review fix) --------------
+
+
+func test_combo_layer_is_not_suppressed_by_the_grade_tick() -> void:
+	FeedbackBus.set_test_clock(1000)
+	assert_true(FeedbackBus.play(&"grade", {&"grade": GRADE.PERFECT}))
+	FeedbackBus.set_test_clock(1001)
+	assert_true(FeedbackBus.play(&"combo", {&"combo": 4}), "1 ms later the ×4 layer still speaks")
+	assert_eq(FeedbackBus.played_count, 2)
+	assert_eq(FeedbackBus.last_played_event, &"combo")
+	var grade_plan := FeedbackBus.resolve(&"grade", {&"grade": GRADE.PERFECT})
+	var combo_plan := FeedbackBus.resolve(&"combo", {&"combo": 4})
+	assert_ne(
+		StringName(combo_plan[&"sound"]),
+		StringName(grade_plan[&"sound"]),
+		"the combo layer must not share the grade tick's sample"
+	)
+
+
+func test_x8_bell_is_not_suppressed_by_the_combo_layer() -> void:
+	FeedbackBus.set_test_clock(2000)
+	assert_true(FeedbackBus.play(&"combo", {&"combo": 8}))
+	FeedbackBus.set_test_clock(2001)
+	assert_true(FeedbackBus.play(&"combo_bell"), "the ×8 layer is a second, distinct voice")
+	assert_eq(FeedbackBus.played_count, 2)
+	assert_eq(FeedbackBus.last_played_event, &"combo_bell")
+	var combo_plan := FeedbackBus.resolve(&"combo", {&"combo": 8})
+	var bell_plan := FeedbackBus.resolve(&"combo_bell")
+	assert_ne(StringName(bell_plan[&"sound"]), StringName(combo_plan[&"sound"]))
+	assert_ne(StringName(bell_plan[&"sound"]), StringName(FeedbackBus.resolve(&"grade")[&"sound"]))

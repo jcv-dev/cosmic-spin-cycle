@@ -111,10 +111,16 @@ static func resolve(event: StringName, ctx: Dictionary = {}) -> Dictionary:
 			_apply(plan, &"delivery_chime", 1.0, -7.0, Priority.MAJOR, 120, Motion.ZOOM)
 			plan[&"zoom"] = 0.012
 		&"combo":
+			# Combo owns a different sample from the grade tick: reusing `ui_click` made the
+			# 40 ms same-sound guard swallow every milestone (D075 review fix).
 			var combo := int(ctx.get(&"combo", 1))
-			_apply(plan, &"ui_click", combo_pitch(combo), -22.0, Priority.MINOR, 240, Motion.NONE)
+			_apply(
+				plan, &"washer_done", combo_pitch(combo), -24.0, Priority.MINOR, 240, Motion.NONE
+			)
 		&"combo_bell":
-			_apply(plan, &"washer_done", 1.0, -18.0, Priority.MINOR, 300, Motion.NONE)
+			# The ×8 layer is a second voice, distinct from both the grade tick and the
+			# combo bell, so the 40 ms guard can never collapse the milestone stack.
+			_apply(plan, &"squelch_grab", 1.60, -22.0, Priority.MINOR, 300, Motion.NONE)
 		&"shredder":
 			_apply(plan, &"throw_whoosh", 0.60, -15.0, Priority.DANGER, 250, Motion.NONE)
 		&"jam":
