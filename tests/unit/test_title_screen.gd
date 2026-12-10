@@ -107,6 +107,18 @@ func test_menu_rows_are_the_seven_contract_labels() -> void:
 	)
 
 
+func test_focus_underline_sits_below_the_row_text() -> void:
+	var row := _row(0)
+	var underline := row.get_node("FocusUnderline") as Control
+	var text_size := row.get_theme_font_size("font_size")
+	var text_bottom := (row.custom_minimum_size.y + float(text_size)) * 0.5
+	assert_gte(
+		underline.position.y,
+		text_bottom,
+		"the INICIAR TURNO rule must not cut through the 28 px glyphs"
+	)
+
+
 func test_backdrop_is_a_room_not_a_black_screen() -> void:
 	# Either the living diorama (preferred) or the static room plate; never black.
 	var diorama := _screen.get_node_or_null("Diorama") as TextureRect

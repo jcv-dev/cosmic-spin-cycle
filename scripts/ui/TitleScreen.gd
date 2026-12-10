@@ -497,7 +497,10 @@ func _menu_row(caption: String, size: int, ink: Color) -> Button:
 	var underline := ColorRect.new()
 	underline.name = "FocusUnderline"
 	underline.color = UITheme.ACCENT
-	underline.position = Vector2(46, MENU_ROW_HEIGHT - 10)
+	# The primary row is 28 px inside a 40 px row; a fixed y put the rule through the
+	# glyphs. Park it two pixels under the text box of each row instead.
+	var text_bottom := (MENU_ROW_HEIGHT + float(size)) * 0.5
+	underline.position = Vector2(46, maxf(MENU_ROW_HEIGHT - 10.0, text_bottom + 2.0))
 	underline.size = Vector2(label_width + 10, 2)
 	underline.visible = false
 	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
