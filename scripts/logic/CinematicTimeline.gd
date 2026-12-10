@@ -19,107 +19,131 @@ const SHOTS: Array[Dictionary] = [
 	{
 		"id": &"fabric",
 		"kicker": "LA SUCIEDAD",
-		"headline": "EL UNIVERSO SE ENSUCIA.",
+		"headline": "DE LA SUCIEDAD Y SU LIMPIEZA",
 		"lines":
 		[
-			"POLVO DE ESTRELLAS, PLASMA Y RESTOS",
-			"DE CIVILIZACIONES. TODO ACABA PEGADO",
-			"A LOS MUNDOS. POR ESO EXISTE ESTE LOCAL.",
+			"ART. 1.º — «SUCIEDAD»: RESIDUO",
+			"ESTELAR O CIVIL ADHERIDO A UN MUNDO.",
+			"SU ERRADICACIÓN CORRESPONDE AL",
+			"OPERARIO DESIGNADO. EL IMPERIO MIRA.",
 		],
 		"signature": false,
 	},
 	{
 		"id": &"grime",
 		"kicker": "LA ROPA",
-		"headline": "AQUÍ LOS MUNDOS SON ROPA.",
+		"headline": "CLASIFICACIÓN DE MUNDOS",
 		"lines":
 		[
-			"PLANETAS, LUNAS Y COMETAS TE LLEGAN",
-			"POR LA CINTA. JÚPITER ES UNA TOALLA.",
-			"NO LO DISCUTAS, QUE NO HAY TIEMPO.",
+			"ART. 2.º — PLANETAS, LUNAS Y COMETAS",
+			"ENTRAN POR LA CINTA. JÚPITER ES UNA",
+			"TOALLA (ANEXO C). LA CLASIFICACIÓN",
+			"ES IRREVOCABLE. POR ORDEN IMPERIAL.",
 		],
 		"signature": false,
 	},
 	{
 		"id": &"branch",
 		"kicker": "EL LOCAL",
-		"headline": "TU LOCAL: BORDE DEL VACÍO.",
+		"headline": "DEL CENTRO DE TRABAJO",
 		"lines":
 		[
-			"TRES CINTAS, CUATRO TAMBORES, UN DUCTO.",
-			"LA PARED OESTE DA A LA NADA:",
-			"DE AHÍ ENTRAN LAS FUGAS. MÍRALAS.",
+			"ART. 3.º — TRES CINTAS Y CUATRO",
+			"TAMBORES, UN DUCTO. LA PARED OESTE",
+			"NO SE MIRA. LAS FUGAS QUE ENTREN",
+			"POR ELLA SON DE SU COMPETENCIA.",
 		],
 		"signature": false,
 	},
 	{
 		"id": &"note",
 		"kicker": "LA MÁQUINA",
-		"headline": "CADA TAMBOR ES UN AGUJERO NEGRO.",
+		"headline": "DEL TAMBOR DE HIGIENE",
 		"lines":
 		[
-			"DE BOLSILLO. LAVA BORRANDO LA SUCIEDAD.",
-			"PIDE UN COLOR O UN PATRÓN:",
-			"EL HOLOGRAMA SOBRE LA BOCA LO DICE.",
+			"ART. 4.º — EL TAMBOR ES UN AGUJERO",
+			"NEGRO DE BOLSILLO. BORRA, NO FROTA.",
+			"EL HOLOGRAMA PIDE COLOR O PATRÓN.",
+			"ACERTAR ES OBLIGATORIO. SIN PREMIO.",
 		],
 		"signature": false,
 	},
 	{
 		"id": &"beat",
 		"kicker": "EL RITMO",
-		"headline": "EL LOCAL TRABAJA EN SI BEMOL.",
+		"headline": "DEL COMPÁS OFICIAL",
 		"lines":
 		[
-			"TODO AGUJERO NEGRO CANTA EN SI BEMOL.",
-			"A COMPÁS, TODO PESA MENOS Y LAVA RÁPIDO.",
-			"FUERA DE COMPÁS, EL TEJIDO LO COBRA.",
+			"ART. 5.º — TODO TAMBOR CANTA EN SI",
+			"BEMOL. A COMPÁS, LA CARGA PESA MENOS",
+			"Y LAVA ANTES. FUERA DE COMPÁS, EL",
+			"TEJIDO PRESENTA DENUNCIA IMPERIAL.",
 		],
 		"signature": false,
 	},
 	{
 		"id": &"operator",
 		"kicker": "EL EQUIPO",
-		"headline": "GUANTES Y BOTAS MAGNÉTICAS.",
+		"headline": "DEL UNIFORME Y LA CARGA",
 		"lines":
 		[
-			"LEVANTAS MUNDOS DE TRES TONELADAS.",
-			"UNO POR VIAJE. EL MANUAL LO LLAMA",
-			"«CLÁUSULA 4.2». NO PREGUNTES POR LA 4.1.",
+			"ART. 6.º — GUANTES Y BOTAS, DE USO",
+			"OBLIGATORIO. UN MUNDO POR VIAJE;",
+			"EL EXCESO SE SANCIONA. CLÁUSULA 4.2:",
+			"NO SOLTAR LA CARGA. LA 4.1 NO EXISTE.",
 		],
 		"signature": false,
 	},
 	{
 		"id": &"delivery",
 		"kicker": "LA DEVOLUCIÓN",
-		"headline": "LO LIMPIO SUBE POR EL DUCTO.",
+		"headline": "DEL DUCTO Y LOS PUNTOS",
 		"lines":
 		[
-			"SALE AL CIELO Y SE ENCIENDE COMO",
-			"ESTRELLA NUEVA. PAGA PUNTOS Y ARREGLA",
-			"EL TEJIDO. ES LO ÚNICO QUE LO ARREGLA.",
+			"ART. 7.º — LA CARGA LIMPIA SUBE POR",
+			"EL DUCTO Y SE REGISTRA COMO ESTRELLA",
+			"DE SERVICIO. CADA ESTRELLA REPARA",
+			"EL TEJIDO. LOS PUNTOS SE AGRADECEN.",
 		],
 		"signature": false,
 	},
 	{
 		"id": &"turn",
 		"kicker": "EL TURNO",
-		"headline": "TIENES DE 00:00 A 06:00.",
+		"headline": "DEL HORARIO Y LAS SANCIONES",
 		"lines":
 		[
-			"OCHO MINUTOS. A LAS SEIS ABREN.",
-			"LO QUE NO ESTÉ ENTREGADO SE DESGARRA:",
-			"«DESGARRO UNIVERSAL», DICE EL ACTA.",
+			"ART. 8.º — TURNO DE 00:00 A 06:00.",
+			"A LAS SEIS, INSPECCIÓN. LO NO",
+			"ENTREGADO SE DESGARRA. ES LA LEY:",
+			"«DESGARRO UNIVERSAL». NO ES ACCIDENTE.",
 		],
 		"signature": true,
 	},
 ]
 
+## Pip's side of the arrival, before the letter opens. One box per entry, advanced with
+## Space (D071). The voice is his: short, broke, and already applying for the next job.
+const DIALOGUE: Array[String] = [
+	"Por fin me contestaron de un trabajo. Ya he enviado 648 hojas de vida.",
+	"...",
+	"¿La Cooperativa de Higiene Cósmica? ¿Y yo cuándo &%=$% apliqué a eso?",
+	(
+		"Pero necesito la plata. Los arriendos estelares están muy caros en La Hegemonía "
+		+ "desde que gobierna el Magno Abogado-Emperador Abelardus de la Querella-Espiralia."
+	),
+	"Leamos...",
+]
+
+## The one line he gets out once the letter is closed and the job is, legally, his.
+const FAREWELL: String = "Pues tocará ir."
+
 ## Caption typing speed in characters per second, counted across the whole block.
 const TYPE_CPS := 46.0
 ## Silence after the page turn before the first character appears.
 const TYPE_DELAY_S := 0.12
-## Body lines a page may carry under its headline (the column fits three at 24 px).
-const MAX_BODY_LINES := 3
+## Body lines a page may carry under its headline (the column fits four at 26 px).
+const MAX_BODY_LINES := 4
 ## Widest a headline or a body line may measure inside the letter column.
 const MAX_TEXT_W := 500.0
 ## Widest the page label may measure.
@@ -169,6 +193,23 @@ static func lines_of(index: int) -> Array[String]:
 ## True only on the last page, where Vesta signs the letter.
 static func has_signature(index: int) -> bool:
 	return bool(page(index).get("signature", false))
+
+
+# --- Arrival dialogue and farewell -----------------------------------------
+
+
+static func dialogue_count() -> int:
+	return DIALOGUE.size()
+
+
+static func dialogue_line(index: int) -> String:
+	if DIALOGUE.is_empty():
+		return ""
+	return DIALOGUE[clampi(index, 0, DIALOGUE.size() - 1)]
+
+
+static func farewell_line() -> String:
+	return FAREWELL
 
 
 ## Everything the page types, in reading order: headline first, then the lines.

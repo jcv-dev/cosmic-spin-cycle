@@ -128,7 +128,9 @@ func test_instant_mode_returns_the_whole_block() -> void:
 
 func test_captions_fit_the_letter_column_and_the_voice_rules() -> void:
 	var font := UITheme.font()
+	var bold := UITheme.font_bold()
 	assert_not_null(font, "the pixel font must load")
+	assert_not_null(bold, "the headline font must load")
 	for index in range(Timeline.page_count()):
 		var kicker := Timeline.kicker_of(index)
 		assert_lte(
@@ -138,7 +140,7 @@ func test_captions_fit_the_letter_column_and_the_voice_rules() -> void:
 		)
 		var headline := Timeline.headline_of(index)
 		assert_lte(
-			font.get_string_size(headline, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.FONT_H2).x,
+			bold.get_string_size(headline, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.FONT_H2).x,
 			Timeline.MAX_TEXT_W,
 			"headline '%s' overflows the column at FONT_H2" % headline
 		)
@@ -151,6 +153,48 @@ func test_captions_fit_the_letter_column_and_the_voice_rules() -> void:
 			assert_lte(width, Timeline.MAX_TEXT_W, "line '%s' overflows the column" % line)
 			assert_eq(line, line.to_upper(), "captions are uppercase (docs/LORE.md §10)")
 			assert_false(line.contains("!"), "no exclamations in the CHC voice")
+
+
+func test_the_arrival_dialogue_is_five_boxes_and_the_farewell_is_one_line() -> void:
+	assert_eq(Timeline.dialogue_count(), 5, "one box per line the player asked for")
+	assert_string_starts_with(Timeline.dialogue_line(0), "Por fin me contestaron")
+	assert_eq(Timeline.dialogue_line(1), "...", "the pause is its own box")
+	assert_true(Timeline.dialogue_line(2).contains("Cooperativa de Higiene"))
+	assert_eq(Timeline.dialogue_line(4), "Leamos...")
+	assert_eq(Timeline.farewell_line(), "Pues tocará ir.")
+	for index in range(Timeline.dialogue_count()):
+		assert_ne(Timeline.dialogue_line(index), "", "box %d must not be empty" % index)
+
+
+func test_the_letter_copy_avoids_the_usual_ai_tic_list() -> void:
+	var tics: Array[String] = [
+		"NO SOLO",
+		"SINO TAMBIÉN",
+		"SUMÉRJASE",
+		"SUMÉRGETE",
+		"TESTIMONIO",
+		"EN CONSTANTE EVOLUCIÓN",
+		"ES MÁS QUE",
+		"DESCUBRA",
+		"UN VIAJE",
+		"EN EL MUNDO DE",
+	]
+	var all_text := ""
+	for index in range(Timeline.page_count()):
+		all_text += _page_text(index) + " "
+	for tic in tics:
+		assert_false(all_text.contains(tic), "AI tic found in the letter: %s" % tic)
+
+
+func test_the_letter_sells_the_job_as_an_imperial_order() -> void:
+	var all_text := ""
+	for index in range(Timeline.page_count()):
+		all_text += _page_text(index) + " "
+	assert_true(all_text.contains("OPERARIO"), "the empire addresses Pip as an operator")
+	assert_true(all_text.contains("IMPERIO"), "the empire is named as the authority")
+	assert_true(all_text.contains("ORDEN"), "the job arrives as an order")
+	assert_true(all_text.contains("LEY"), "the penalty is framed as law")
+	assert_true(all_text.contains("INSPECCIÓN"), "the shift ends under inspection")
 
 
 func _page_text(index: int) -> String:
