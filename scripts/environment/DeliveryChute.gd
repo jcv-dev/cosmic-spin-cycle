@@ -40,7 +40,6 @@ const POINTS_FLIGHT_PX := 200.0
 ## Every action feedback stays under 0.45 x T_beat (190 ms at 142 BPM).
 const FEEDBACK_S := 0.18
 const BOUNCE_IMPULSE := 340.0
-const CHIME_DB := -7.0
 const CLICK_DB := -10.0
 const LABEL_IDLE := "TAPA VERDE"
 const LABEL_DELIVER := "TIRA AQUÍ"
@@ -56,7 +55,6 @@ var _beacon: Node2D
 var _audio: AudioStreamPlayer
 var _oneshots: Array[AudioStreamPlayer] = []
 var _oneshot_index := 0
-var _chime: AudioStream
 var _click: AudioStream
 var _delivered_ids: Dictionary = {}
 var _reject_cooldown: Dictionary = {}
@@ -167,7 +165,9 @@ func try_deliver(item: Node) -> bool:
 	GameState.add_score(points)
 	_accept_left = ACCEPT_ANIM_S
 	_play_animation(&"accept")
-	_play_oneshot(_chime, CHIME_DB)
+	# Delivery owns the long gong; the bus also suppresses a grade tick for 300 ms so the
+	# two bell tails never read as one event (docs/FEEDBACK_RESEARCH.md §6.3).
+	FeedbackBus.play(&"delivery")
 	_spawn_points(points)
 	WasherFX.make_chip(self, "+3", true, Palette.CLEAN_GREEN)
 	_begin_swallow(item)
@@ -411,7 +411,6 @@ func _ensure_audio() -> void:
 		add_child(_audio)
 	if AudioServer.get_bus_index("SFX") >= 0:
 		_audio.bus = "SFX"
-	_chime = _load_stream("delivery_chime")
 	_click = _load_stream("ui_click")
 	for index in range(2):
 		var player := AudioStreamPlayer.new()

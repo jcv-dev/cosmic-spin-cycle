@@ -129,3 +129,33 @@ func test_signal_reports_the_consumed_body() -> void:
 	watch_signals(shredder)
 	shredder.consume(item)
 	assert_signal_emitted_with_parameters(shredder, "item_consumed", [item])
+
+
+# --- local loss feedback (D075) ---------------------------------------------
+
+
+func test_consume_shows_one_chip_per_item() -> void:
+	var item := _make_item()
+	shredder.consume(item)
+	assert_eq(shredder.feedback_count, 1)
+	var chip := shredder.get_node_or_null("FeedbackChip")
+	assert_not_null(chip, "the -10 lives at the mouth, not only in the corner plaque")
+	assert_eq(String(chip.get("text")), "-10")
+
+
+func test_loss_feedback_is_deduped_inside_250_ms() -> void:
+	shredder.consume(_make_item())
+	shredder.consume(_make_item())
+	assert_eq(shredder.feedback_count, 1, "two losses in the same frame are one cue")
+	OS.delay_msec(260)
+	shredder.consume(_make_item())
+	assert_eq(shredder.feedback_count, 2, "a new loss after the dedupe window speaks again")
+
+
+func test_reduce_motion_keeps_the_text_chip_but_drops_the_puffs() -> void:
+	Settings.reduce_motion = true
+	var item := _make_item()
+	shredder.consume(item)
+	assert_not_null(shredder.get_node_or_null("FeedbackChip"), "text is never removed")
+	assert_null(shredder.get_node_or_null("PuffBurst"), "particles are the first thing cut")
+	Settings.reduce_motion = false

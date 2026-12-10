@@ -27,6 +27,10 @@ const DEMO_COMBO := 5
 const DEMO_SCORE := 1240
 
 var _tutorial := false
+var _impact := false
+var _grade := -1
+var _grade_refresh := 0.0
+var _hud: Control = null
 
 
 ## One frame of a shipped sheet as a world-space sprite (art px × ART_SCALE).
@@ -139,6 +143,8 @@ class FakeRoom:
 
 func _ready() -> void:
 	_tutorial = _wants_tutorial()
+	_impact = _has_arg("--impact")
+	_grade = _grade_arg()
 	GameState.reset(2026)
 	GameState.add_score(DEMO_SCORE)
 	GameState.combo = DEMO_COMBO
@@ -175,6 +181,8 @@ func _ready() -> void:
 	player.held_item = item
 	_build_layer()
 	_build_hud()
+	if _impact:
+		GameState.add_stability(-10.0, "shredder")
 	# The real conductor drives the beat dots and the pulse ring; the sandbox runs it so the
 	# still frame shows a live beat state instead of four dark dots.
 	BeatConductor.start(Config.PHASE_BPM[2])
@@ -219,6 +227,7 @@ func _build_hud() -> void:
 	add_child(canvas)
 	var hud := packed.instantiate() as Control
 	canvas.add_child(hud)
+	_hud = hud
 	hud.set_shift_time(HUD_TIME)
 	hud.set_phase(2, Config.PHASE_BPM[2])
 	GameState.add_stability(DEMO_STABILITY - GameState.stability)
@@ -228,9 +237,37 @@ func _build_hud() -> void:
 		hud.set_objective(tr("ROJO · LISO — así se lee el planeta"))
 
 
+func _process(delta: float) -> void:
+	if _hud == null or _grade < 0:
+		return
+	_grade_refresh -= delta
+	if _grade_refresh <= 0.0:
+		_grade_refresh = 0.35
+		_hud.show_grade(_grade)
+
+
 ## `--tutorial` (after the tool's own `--`) renders the tutorial variant.
 func _wants_tutorial() -> bool:
+	return _has_arg("--tutorial")
+
+
+func _has_arg(flag: String) -> bool:
 	for argument in OS.get_cmdline_user_args():
-		if argument == "--tutorial":
+		if argument == flag:
 			return true
 	return false
+
+
+## `--grade=perfect|good|miss` freezes a grade popup for the screenshot harness.
+func _grade_arg() -> int:
+	for argument in OS.get_cmdline_user_args():
+		if not argument.begins_with("--grade="):
+			continue
+		match argument.trim_prefix("--grade="):
+			"good":
+				return RhythmEvaluator.Grade.GOOD
+			"miss":
+				return RhythmEvaluator.Grade.MISS
+			_:
+				return RhythmEvaluator.Grade.PERFECT
+	return -1

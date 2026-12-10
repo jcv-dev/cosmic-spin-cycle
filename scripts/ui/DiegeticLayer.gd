@@ -52,13 +52,17 @@ const NOW_DY := 30.0
 const ITEM_CHIP_MAX_CHARS := 26
 
 ## Grade popup + turbulence path (docs/UX_BIBLE.md §6.7, §8).
-const GRADE_POPUP_S := 0.38
+## 520 ms is still shorter than one beat at 105 BPM (571 ms), so a popup can never cover two
+## judgements; the extra 140 ms over the old 380 ms is what makes it readable in play.
+const GRADE_POPUP_S := 0.52
 const GRADE_DY := -150.0
 const GRADE_RISE := 12.0
 const GRADE_FONT_PERFECT := 40
 const GRADE_FONT_GOOD := 32
 const GRADE_FONT_MISS := 28
 const SPARK_COUNT := 8
+const GRADE_MARKER_HALF := 7.0
+const GRADE_MARKER_GAP := 12.0
 const TURBULENCE_ALPHA := 0.55
 const TURBULENCE_PULSE_HZ := 1.8
 const TURBULENCE_DASH := 8.0
@@ -97,13 +101,11 @@ var _gamepad_forced := -1
 var _grade := -1
 var _grade_left := 0.0
 var _grade_origin := Vector2.ZERO
-var _grade_sfx: AudioStreamPlayer
 var _turbulent: Node = null
 var _turbulent_mouth := Vector2.ZERO
 
 
 func _ready() -> void:
-	_ensure_grade_audio()
 	add_to_group(GROUP_DIEGETIC)
 	_font = Fonts.pixel_font()
 	_font_bold = Fonts.pixel_font_bold()
@@ -433,43 +435,13 @@ func _item_chip_text(item: Node) -> String:
 # --- Grade popup + turbulence -----------------------------------------------
 
 
-## The grade lives where the action happened, not in the middle of the screen.
+## The grade lives where the action happened, not in the middle of the screen. The sound is
+## owned by `FeedbackBus` (one global mix, with priority and suppression), not by this layer.
 func show_grade(grade: int) -> void:
 	_grade = grade
 	_grade_left = GRADE_POPUP_S
 	_grade_origin = _player_position()
 	_dirty = true
-	_play_grade_sound(grade)
-
-
-## A distinct chime per grade: the visual popup is brief, the sound confirms it.
-func _play_grade_sound(grade: int) -> void:
-	if _grade_sfx == null or _grade_sfx.stream == null:
-		return
-	match grade:
-		RhythmEvaluator.Grade.PERFECT:
-			_grade_sfx.pitch_scale = 1.35
-			_grade_sfx.volume_db = -11.0
-		RhythmEvaluator.Grade.GOOD:
-			_grade_sfx.pitch_scale = 1.0
-			_grade_sfx.volume_db = -14.0
-		_:
-			_grade_sfx.pitch_scale = 0.7
-			_grade_sfx.volume_db = -16.0
-	_grade_sfx.play()
-
-
-func _ensure_grade_audio() -> void:
-	if _grade_sfx != null:
-		return
-	var path := "res://assets/audio/sfx/delivery_chime.ogg"
-	if not ResourceLoader.exists(path):
-		return
-	_grade_sfx = AudioStreamPlayer.new()
-	_grade_sfx.name = "GradeSfx"
-	_grade_sfx.stream = load(path) as AudioStream
-	_grade_sfx.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
-	add_child(_grade_sfx)
 
 
 func _update_grade(delta: float) -> void:
@@ -642,12 +614,55 @@ func _draw_grade(origin: Vector2) -> void:
 		Vector2(-width * 0.5 - 10.0, -float(size) * 0.82), Vector2(width + 20.0, float(size) * 1.05)
 	)
 	HudGlyphs.draw_chip(self, plate, 0.72, Color(Palette.METAL_0, 0.55))
+	_draw_grade_marker(plate, ink)
 	draw_string(
 		_font_bold, Vector2(-width * 0.5, 0.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink
 	)
 	if _grade == RhythmEvaluator.Grade.PERFECT and not Settings.reduce_motion:
 		_draw_sparks(anchor, progress, width)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Shape channel: PERFECT gets a four-point star, GOOD a flat bar, MISS a hollow square.
+## The three grades differ by shape + text + sound, never by colour alone (research §1.6).
+func _draw_grade_marker(plate: Rect2, ink: Color) -> void:
+	var center := Vector2(plate.position.x - GRADE_MARKER_GAP, 0.0)
+	match _grade:
+		RhythmEvaluator.Grade.PERFECT:
+			var h := GRADE_MARKER_HALF
+			draw_colored_polygon(
+				PackedVector2Array(
+					[
+						center + Vector2(0.0, -h * 1.5),
+						center + Vector2(h * 0.4, -h * 0.4),
+						center + Vector2(h * 1.5, 0.0),
+						center + Vector2(h * 0.4, h * 0.4),
+						center + Vector2(0.0, h * 1.5),
+						center + Vector2(-h * 0.4, h * 0.4),
+						center + Vector2(-h * 1.5, 0.0),
+						center + Vector2(-h * 0.4, -h * 0.4),
+					]
+				),
+				ink
+			)
+		RhythmEvaluator.Grade.GOOD:
+			draw_rect(
+				Rect2(
+					center + Vector2(-GRADE_MARKER_HALF, -2.0),
+					Vector2(GRADE_MARKER_HALF * 2.0, 4.0)
+				),
+				ink
+			)
+		_:
+			draw_rect(
+				Rect2(
+					center - Vector2(GRADE_MARKER_HALF, GRADE_MARKER_HALF),
+					Vector2.ONE * GRADE_MARKER_HALF * 2.0
+				),
+				ink,
+				false,
+				2.0
+			)
 
 
 ## Deterministic spark fan: no RNG, no allocation, same shape every time.

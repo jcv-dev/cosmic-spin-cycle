@@ -95,6 +95,23 @@ static func draw_triangle(target: CanvasItem, center: Vector2, half: float, ink:
 	target.draw_colored_polygon(points, ink)
 
 
+## Directional arrow for stability delta/trend: up = heal, down = damage.
+static func draw_arrow(
+	target: CanvasItem, center: Vector2, down: bool, half: float, ink: Color
+) -> void:
+	var c := center.round()
+	var h := maxf(half, MIN_WIDTH)
+	var direction := 1.0 if down else -1.0
+	var points := PackedVector2Array(
+		[
+			c + Vector2(-h, -h * direction),
+			c + Vector2(h, -h * direction),
+			c + Vector2(0.0, h * direction),
+		]
+	)
+	target.draw_colored_polygon(points, ink)
+
+
 ## Filled square (the yellow glyph).
 static func draw_square(target: CanvasItem, center: Vector2, half: float, ink: Color) -> void:
 	var h := maxf(half, MIN_WIDTH)

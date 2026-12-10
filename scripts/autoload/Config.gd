@@ -77,6 +77,11 @@ const STABILITY_FELL_OFF_BELT := -10.0
 const STABILITY_WRONG_WASHER := -12.0
 const STABILITY_EXPLOSION := -25.0
 const STABILITY_CHUTE_DELIVERY := 3.0
+## Presentation bands, shared by HUD.gd and MainLevel.gd (docs/FEEDBACK_RESEARCH.md §5.7).
+## 0 = clean (> 60), 1 = caution (35–60), 2 = danger (20–35), 3 = critical (< 20).
+const STABILITY_CAUTION := 60.0
+const STABILITY_DANGER := 35.0
+const STABILITY_CRITICAL := 20.0
 
 # --- Belts (GDD §5.3) -------------------------------------------------------
 const BELT_REVERSE_EVERY_MEASURES := 16
@@ -264,6 +269,18 @@ static func beat_seconds(p_bpm: float) -> float:
 	if p_bpm <= 0.0:
 		return 0.0
 	return 60.0 / p_bpm
+
+
+## Stability presentation band: 0 clean, 1 caution, 2 danger, 3 critical.
+## Shared by `HUD.gd` and `MainLevel.gd` so the bar, border and heartbeat agree.
+static func stability_band(value: float) -> int:
+	if value > STABILITY_CAUTION:
+		return 0
+	if value >= STABILITY_DANGER:
+		return 1
+	if value >= STABILITY_CRITICAL:
+		return 2
+	return 3
 
 
 ## Phase index (0-3) for a shift time in seconds.

@@ -30,6 +30,30 @@ const REQUIREMENT_FALLBACK := {
 }
 const LOCKED_IN_PHASE_ONE: Array[StringName] = [&"washer_sw", &"washer_se"]
 
+## Washer state ordinals are frozen (`WasherFSM.State`); these names keep the camera map
+## readable and are the regression surface for D075.
+const STATE_TURBULENT := 2
+const STATE_DONE := 3
+const STATE_BROKEN := 4
+## Camera punctuation per washer state (docs/FEEDBACK_RESEARCH.md §3.2 G3, §5.4):
+## TURBULENT = the existing small shake; DONE = nothing; BROKEN = the act cue.
+## A finished load is good news, not an explosion; the inversion was G3.
+const CAMERA_FEEDBACK := {
+	STATE_TURBULENT: {&"event": &"", &"shake": 0.22},
+	STATE_DONE: {&"event": &"", &"shake": 0.0},
+	STATE_BROKEN: {&"event": &"explosion", &"shake": 0.50, &"hitstop": 0.08},
+}
+## Stability reasons that carry a directional cue. QA/cheat never speak (research §5).
+const KNOWN_STABILITY_REASONS: Array[StringName] = [
+	&"shredder",
+	&"wrong_washer",
+	&"washer_explosion",
+	&"chute",
+	&"hazard",
+	&"void",
+]
+const SILENT_STABILITY_REASONS: Array[StringName] = [&"cheat", &"qa"]
+
 ## "shift" runs the 480 s clock and the seeded spawner; "tutorial" runs the same systems
 ## with scripted items and no clock end (docs/UX_BIBLE.md §7).
 @export var mode: StringName = &"shift"
@@ -60,6 +84,7 @@ var _pending_warp := -1.0
 var _starter_spawned := false
 var _finished_emitted := false
 var _last_stability_band := -1
+var _last_combo_milestone := 0
 var _belt_hint_shown := false
 var _belt_hum: AudioStreamPlayer
 var _spawn_sfx: AudioStreamPlayer
@@ -74,6 +99,8 @@ func _ready() -> void:
 	GameState.reset(run_seed)
 	run_seed = GameState.seed_value
 	GameState.shift_ended.connect(_on_shift_ended)
+	if not GameState.stability_impact.is_connected(_on_stability_impact):
+		GameState.stability_impact.connect(_on_stability_impact)
 
 	_build_camera()
 	RoomBuilder.build(self)
@@ -446,21 +473,27 @@ func _pattern_label(pattern: StringName) -> String:
 # --- Washer/chute events ----------------------------------------------------
 
 
+## Camera punctuation per washer state. Pure so the DONE/BROKEN inversion can be pinned
+## without booting the room (docs/FEEDBACK_RESEARCH.md §5.4).
+static func camera_feedback_for_state(state: int) -> Dictionary:
+	return (CAMERA_FEEDBACK.get(state, {&"event": &"", &"shake": 0.0}) as Dictionary).duplicate()
+
+
 func _on_washer_state_changed(_old_state: int, new_state: int) -> void:
-	# 4 == DONE, 2 == TURBULENT, 4/BROKEN are the states the HUD cares about; the washer owns
-	# its own audio/particles, so this only adds camera-level punctuation.
-	match new_state:
-		2:
-			Juice.shake(0.22)
-		3:
-			Juice.shake(0.5)
-			Juice.hitstop(0.08)
-		_:
-			pass
+	# DONE is good news and must not freeze the world; BROKEN is the act and owns the
+	# shake + hitstop (research §5.4). TURBULENT keeps its existing small shake.
+	var plan := camera_feedback_for_state(new_state)
+	var event := StringName(plan.get(&"event", &""))
+	if event != &"":
+		FeedbackBus.play(event)
+		return
+	var shake := float(plan.get(&"shake", 0.0))
+	if shake > 0.0:
+		Juice.shake(shake)
 
 
 func _on_chute_delivered(_item: Node, points: int) -> void:
-	Juice.punch_zoom(0.012, 0.10)
+	# The zoom and the chime belong to the same `delivery` plan in FeedbackBus.
 	if _hud != null and _hud.has_method("flash_reward"):
 		_hud.call("flash_reward", points)
 	GameState.emit_feedback("+%d" % points, &"success")
@@ -489,11 +522,66 @@ func _on_chute_dirty(_item: Node) -> void:
 func _show_grade(grade: int) -> void:
 	if _hud != null and _hud.has_method("show_grade"):
 		_hud.call("show_grade", grade)
-	if grade == RhythmEvaluator.Grade.PERFECT:
-		Juice.shake(0.10)
-		Juice.punch_zoom(0.01, 0.08)
-	elif grade == RhythmEvaluator.Grade.MISS:
-		Juice.shake(0.06)
+	# The grade tick owns the judgement; the combo owns a separate, quieter layer.
+	FeedbackBus.play(&"grade", {&"grade": grade, &"combo": GameState.combo})
+	if grade == RhythmEvaluator.Grade.MISS:
+		_pulse_receiving_washer()
+	_maybe_play_combo_milestone()
+
+
+## ×4 and ×8 add a layer instead of more pitch; nothing fires on every point (research §4.4).
+func _maybe_play_combo_milestone() -> void:
+	var combo := GameState.combo
+	if combo < 4:
+		_last_combo_milestone = 0
+		return
+	var milestone := 8 if combo >= 8 else 4
+	if milestone <= _last_combo_milestone:
+		return
+	_last_combo_milestone = milestone
+	FeedbackBus.play(&"combo", {&"combo": combo})
+	if milestone >= 8:
+		FeedbackBus.play(&"combo_bell")
+
+
+## A MISS is not the punishment; the machine's turbulence is. Point at the machine that
+## received the throw with one short orange ring pulse (research §5.1).
+func _pulse_receiving_washer() -> void:
+	var washer := _nearest_washer_to(_player_position())
+	if washer != null and washer.has_method("pulse_miss"):
+		washer.call("pulse_miss")
+
+
+func _player_position() -> Vector2:
+	if _player is Node2D:
+		return (_player as Node2D).global_position
+	return Vector2(640.0, 360.0)
+
+
+func _nearest_washer_to(point: Vector2) -> Node:
+	var best: Node = null
+	var best_distance := INF
+	for washer_id in _washers:
+		var washer: Node = _washers[washer_id]
+		if washer == null or not is_instance_valid(washer) or not (washer is Node2D):
+			continue
+		var distance := (washer as Node2D).global_position.distance_to(point)
+		if distance < best_distance:
+			best_distance = distance
+			best = washer
+	return best
+
+
+## Stability ledger: the HUD shows the signed delta and trend for every known reason.
+## `void` has no other sound of its own, so it also gets a quiet directional tick.
+func _on_stability_impact(applied_delta: float, reason: StringName) -> void:
+	if reason == &"" or SILENT_STABILITY_REASONS.has(reason):
+		return
+	if not KNOWN_STABILITY_REASONS.has(reason):
+		return
+	if reason == &"void":
+		var event := &"stability_gain" if applied_delta > 0.0 else &"stability_damage"
+		FeedbackBus.play(event, {&"magnitude": absf(applied_delta)})
 
 
 # --- Spawning ---------------------------------------------------------------
@@ -631,16 +719,19 @@ func _build_ui() -> void:
 
 
 func _refresh_low_stability() -> void:
-	var band := 0
-	if GameState.stability < 25.0:
-		band = 2
-	elif GameState.stability < 35.0:
-		band = 1
+	# Unified bands (docs/FEEDBACK_RESEARCH.md §5.7): 60 / 35 / 20. The HUD owns the
+	# colour and the border; the level only reports the band and adds the danger cue.
+	var band := Config.stability_band(GameState.stability)
 	if band == _last_stability_band:
 		return
+	var previous := _last_stability_band
 	_last_stability_band = band
-	if band >= 1 and _hud != null and _hud.has_method("set_danger"):
-		_hud.call("set_danger", band >= 2)
+	if _hud != null and _hud.has_method("set_danger_band"):
+		_hud.call("set_danger_band", band)
+	elif band >= 2 and _hud != null and _hud.has_method("set_danger"):
+		_hud.call("set_danger", true)
+	if band >= 2 and band > previous:
+		FeedbackBus.play(&"danger_enter")
 
 
 # --- Phase + clock ----------------------------------------------------------
@@ -798,6 +889,10 @@ func _on_beat(beat: int) -> void:
 	if _ended:
 		return
 	_apply_speed_ramp()
+	# Sustained, low-cost danger cue: one quiet tick every two beats below 35 %, never on
+	# top of an act (the bus holds it off). The HUD border is the visual twin.
+	if Config.stability_band(GameState.stability) >= 2 and beat % 2 == 0:
+		FeedbackBus.play(&"heartbeat")
 	var measure := int(beat / Config.BEATS_PER_MEASURE)
 	for belt_id in _belts:
 		var node: Node = _belts[belt_id]

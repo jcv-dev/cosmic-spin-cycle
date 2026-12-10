@@ -31,6 +31,21 @@ const DOT_RADIUS_ACTIVE := 6.0
 const DOT_DOWNBEAT_SCALE := 1.4
 const STABILITY_DIAMOND_CENTER := Vector2(280, 16)
 const STABILITY_DIAMOND_RADIUS := 6.0
+## Delta/trend slot inside plaque B, on the caption row: the caption shrinks, the signed
+## number takes the free space before the value. No new row, no collision (D075).
+const STABILITY_DELTA_RECT := Rect2(132, 8, 90, 16)
+const STABILITY_DELTA_ARROW := Vector2(123, 16)
+const STABILITY_DELTA_S := 1.1
+const STABILITY_TREND_PREFIX := "NETO "
+## Same list as MainLevel: unknown / QA / cheat reasons never paint a delta.
+const KNOWN_STABILITY_REASONS: Array[StringName] = [
+	&"shredder",
+	&"wrong_washer",
+	&"washer_explosion",
+	&"chute",
+	&"hazard",
+	&"void",
+]
 const RIBBON_RECT := Rect2(400, 6, 480, 28)
 ## The toast hangs just under the ribbon, clear of the north belt lane (y 35…100) that the
 ## level draws inside the wall band.
@@ -48,7 +63,6 @@ const GROUP_DIEGETIC := &"diegetic"
 const PANEL_ALPHA := 0.9
 const CLOCK_WARN_S := 10.0
 const PHASE_NAME_HOLD_S := 4.0
-const DANGER_STABILITY := 35.0
 ## The objective is floating type with a 2 px shadow, not a plate: a filled bar over the
 ## wall band read as another HUD panel (owner: "the HUD is way too invasive").
 const RIBBON_ALPHA := 0.0
@@ -71,6 +85,7 @@ var shift_time := 0.0
 var phase_index := 0
 var bpm := 105
 var danger := false
+var danger_band := 0
 var tutorial_mode := false
 
 var _phase_name_left := 0.0
@@ -94,8 +109,15 @@ var _caption_label: Label
 var _bpm_label: Label
 var _stability_caption: Label
 var _stability_value: Label
+var _stability_delta_label: Label
+var _stability_delta_value := 0.0
+var _stability_delta_left := 0.0
+var _stability_trend := 0.0
+var _phase_stability_start := Config.STABILITY_START
 var _combo_label: Label
 var _combo_caption: Label
+var _combo_flash_left := 0.0
+var _combo_flash_value := 0
 var _score_label: Label
 var _objective_label: Label
 var _objective_text := ""
@@ -140,6 +162,8 @@ func _ready() -> void:
 	_on_combo(GameState.combo)
 	_on_score(GameState.score)
 	_on_phase(GameState.phase_index)
+	_phase_stability_start = GameState.stability
+	_refresh_stability_delta()
 	_apply_ui_scale()
 	set_objective(tr(String(DEFAULT_OBJECTIVE)))
 	call_deferred("_mount_diegetic")
@@ -172,6 +196,13 @@ func tick(delta: float) -> void:
 		_update_reward()
 		if _reward_left <= 0.0:
 			_reward_label.visible = false
+	if _stability_delta_left > 0.0:
+		_stability_delta_left = maxf(_stability_delta_left - delta, 0.0)
+		_refresh_stability_delta()
+	if _combo_flash_left > 0.0:
+		_combo_flash_left = maxf(_combo_flash_left - delta, 0.0)
+		if _combo_flash_left <= 0.0:
+			_refresh_combo_caption()
 	var beat := BeatConductor.get_beat_index() if BeatConductor.is_playing else -1
 	if beat != _last_beat:
 		_last_beat = beat
@@ -216,8 +247,16 @@ func _build_plaque_b() -> void:
 		UITheme.label(tr("ESTABILIDAD"), UITheme.FONT_SMALL, Palette.METAL_2),
 		_plaque_b,
 		"StabilityCaption",
-		Rect2(24, 8, 120, 16)
+		Rect2(24, 8, 96, 16)
 	)
+	_stability_delta_label = _place(
+		UITheme.label("", UITheme.FONT_SMALL, Palette.METAL_3),
+		_plaque_b,
+		"StabilityDelta",
+		STABILITY_DELTA_RECT
+	)
+	_stability_delta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_stability_delta_label.visible = false
 	_stability_value = _place(
 		UITheme.label("100", UITheme.FONT_H2, Palette.CLEAN_GREEN, true),
 		_plaque_b,
@@ -341,6 +380,7 @@ func _place(node: Control, parent: Control, node_name: String, rect: Rect2) -> C
 
 func _connect_state() -> void:
 	GameState.stability_changed.connect(_on_stability)
+	GameState.stability_impact.connect(_on_stability_impact)
 	GameState.combo_changed.connect(_on_combo)
 	GameState.score_changed.connect(_on_score)
 	GameState.phase_changed.connect(_on_phase)
@@ -395,8 +435,9 @@ func _beat_pulse() -> float:
 
 func _draw_stability(target: CanvasItem) -> void:
 	var color := stability_color()
-	if (danger or GameState.stability < DANGER_STABILITY) and not Settings.reduce_motion:
-		color.a = 0.55 + 0.45 * absf(sin(_pulse * 6.0))
+	if (danger or danger_band >= 2) and not Settings.reduce_motion:
+		# 3 Hz is the flash ceiling (XAG 117): the critical band changes colour, not rate.
+		color.a = 0.55 + 0.45 * absf(sin(_pulse * DANGER_PULSE_HZ))
 	UITheme.draw_segments(
 		target,
 		BAR_RECT,
@@ -406,6 +447,7 @@ func _draw_stability(target: CanvasItem) -> void:
 		Palette.SPACE_MID
 	)
 	HudGlyphs.draw_diamond(target, STABILITY_DIAMOND_CENTER, STABILITY_DIAMOND_RADIUS, color)
+	_draw_stability_delta_glyph(target)
 	if _danger_active():
 		var border := Palette.HAZARD_ORANGE
 		if not Settings.reduce_motion:
@@ -413,10 +455,24 @@ func _draw_stability(target: CanvasItem) -> void:
 		target.draw_rect(Rect2(Vector2.ZERO, PLAQUE_B_RECT.size), border, false, 2.0)
 
 
+## The signed arrow is the shape channel for the delta/trend; the label next to it carries
+## the number, so the meaning survives a desaturated screenshot (research §7.5).
+func _draw_stability_delta_glyph(target: CanvasItem) -> void:
+	var value := 0.0
+	if _stability_delta_left > 0.0:
+		value = _stability_delta_value
+	elif not is_zero_approx(_stability_trend):
+		value = _stability_trend
+	else:
+		return
+	var ink := Palette.HAZARD_ORANGE if value < 0.0 else Palette.CLEAN_GREEN
+	HudGlyphs.draw_arrow(target, STABILITY_DELTA_ARROW, value < 0.0, 5.0, ink)
+
+
 ## True while the fail state is close: the explicit level signal, or the raw stability value
 ## once it drops below the hazard band (so the HUD is honest even if nobody called us).
 func _danger_active() -> bool:
-	return danger or GameState.stability < DANGER_STABILITY
+	return danger or danger_band >= 2 or GameState.stability < Config.STABILITY_DANGER
 
 
 func _draw_ribbon(target: CanvasItem) -> void:
@@ -508,14 +564,18 @@ func _world_host() -> Node:
 # --- State ------------------------------------------------------------------
 
 
-## Stability colour bands: > 60 clean, 35–60 caution, < 35 hazard (docs/UX_BIBLE.md §5.2).
+## Stability colour bands: > 60 clean, 35–60 caution, 20–35 hazard, < 20 critical
+## (docs/FEEDBACK_RESEARCH.md §5.7; shared with MainLevel through `Config.stability_band`).
 func stability_color() -> Color:
-	var value := GameState.stability
-	if value > 60.0:
-		return Palette.CLEAN_GREEN
-	if value >= DANGER_STABILITY:
-		return Palette.YEL_2
-	return Palette.HAZARD_ORANGE
+	match Config.stability_band(GameState.stability):
+		0:
+			return Palette.CLEAN_GREEN
+		1:
+			return Palette.YEL_2
+		3:
+			return Palette.RED_3
+		_:
+			return Palette.HAZARD_ORANGE
 
 
 func _on_stability(value: float) -> void:
@@ -524,6 +584,39 @@ func _on_stability(value: float) -> void:
 	_last_stability = value
 	_refresh_stability()
 	_slot_b.queue_redraw()
+
+
+## Every applied hit/heal with a known reason gets a signed number and an arrow; QA/cheat
+## and unknown reasons stay silent (docs/FEEDBACK_RESEARCH.md §5).
+func _on_stability_impact(applied_delta: float, reason: StringName) -> void:
+	if reason == &"" or not KNOWN_STABILITY_REASONS.has(reason):
+		return
+	_stability_delta_value = applied_delta
+	_stability_delta_left = STABILITY_DELTA_S
+	_stability_trend = GameState.stability - _phase_stability_start
+	_refresh_stability_delta()
+	_slot_b.queue_redraw()
+
+
+func _refresh_stability_delta() -> void:
+	if _stability_delta_label == null:
+		return
+	if _stability_delta_left > 0.0:
+		_stability_delta_label.text = "%+d" % roundi(_stability_delta_value)
+		_stability_delta_label.add_theme_color_override(
+			"font_color",
+			Palette.HAZARD_ORANGE if _stability_delta_value < 0.0 else Palette.CLEAN_GREEN
+		)
+		_stability_delta_label.visible = true
+		return
+	if is_zero_approx(_stability_trend):
+		_stability_delta_label.visible = false
+		return
+	_stability_delta_label.text = "%s%+d" % [STABILITY_TREND_PREFIX, roundi(_stability_trend)]
+	_stability_delta_label.add_theme_color_override(
+		"font_color", Palette.HAZARD_ORANGE if _stability_trend < 0.0 else Palette.CLEAN_GREEN
+	)
+	_stability_delta_label.visible = true
 
 
 func _refresh_stability() -> void:
@@ -543,8 +636,27 @@ func _on_combo(value: int) -> void:
 	_combo_label.text = "×%d" % value
 	var color := Palette.FUNK_MAGENTA if value >= 4 else Palette.METAL_3
 	_combo_label.add_theme_color_override("font_color", color)
-	if _combo_caption != null:
-		_combo_caption.text = tr("COMBO · PUNTOS")
+	if value < 4:
+		# The latch re-arms after a break, so the next ×4 speaks again.
+		_combo_flash_value = 0
+		_combo_flash_left = 0.0
+		_refresh_combo_caption()
+		return
+	var milestone := 8 if value >= 8 else 4
+	if milestone > _combo_flash_value:
+		# A text change, not only the magenta colour: ×4 and ×8 read even desaturated.
+		_combo_flash_value = milestone
+		_combo_flash_left = 0.24 if milestone < 8 else 0.40
+		_refresh_combo_caption()
+
+
+func _refresh_combo_caption() -> void:
+	if _combo_caption == null:
+		return
+	if _combo_flash_left > 0.0 and _combo_flash_value >= 4:
+		_combo_caption.text = "%s · ×%d" % [tr("COMBO"), _combo_flash_value]
+		return
+	_combo_caption.text = tr("COMBO · PUNTOS")
 
 
 func _on_score(value: int) -> void:
@@ -566,6 +678,10 @@ func _on_phase(index: int) -> void:
 	if index == _last_phase:
 		return
 	_last_phase = index
+	_phase_stability_start = GameState.stability
+	_stability_trend = 0.0
+	_stability_delta_left = 0.0
+	_refresh_stability_delta()
 	set_phase(index, Config.phase_bpm(index))
 
 
@@ -671,11 +787,17 @@ func _update_reward() -> void:
 	_reward_label.modulate.a = 1.0 - progress
 
 
-## Called by MainLevel at the hazard band; pulses the plaque B border and the bar.
-func set_danger(on: bool) -> void:
-	danger = on
+## Called by MainLevel at the unified band edges (60 / 35 / 20). `set_danger(bool)` is kept
+## for older callers; the band carries the critical distinction for the pulse rate.
+func set_danger_band(band: int) -> void:
+	danger_band = clampi(band, 0, 3)
+	danger = danger_band >= 2
 	if _slot_b != null:
 		_slot_b.queue_redraw()
+
+
+func set_danger(on: bool) -> void:
+	set_danger_band(2 if on else 0)
 
 
 ## Void index (D046): 0..100 plus the collapse flag, drawn on the ribbon's bottom edge.
@@ -804,6 +926,9 @@ func readout() -> Dictionary:
 		"caption": _caption_label.text,
 		"bpm": _bpm_label.text,
 		"stability": _stability_value.text,
+		"stability_delta": _stability_delta_label.text if _stability_delta_label.visible else "",
+		"stability_trend": _stability_trend,
+		"stability_band": Config.stability_band(GameState.stability),
 		"combo": _combo_label.text,
 		"score": _score_label.text,
 		"objective": _objective_label.text,

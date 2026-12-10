@@ -120,6 +120,8 @@ class ProgressRing:
 	const DRUM_CENTER := Vector2(0.0, -64.0)
 	## Just outside the 40 px glass, on the bezel: a gauge, not a halo.
 	const DRUM_RADIUS := 52.0
+	## Matches `CosmicWasher.MISS_PULSE_S`; the ring only fades what the washer times.
+	const MISS_PULSE_FADE_S := 0.25
 
 	## 0 hidden, 1 wash/turbulent, 2 done, 3 repair.
 	var mode := 0
@@ -128,6 +130,10 @@ class ProgressRing:
 	var turbulent := false
 	var time_left := 0.0
 	var time_total := 1.0
+	## Remaining beats in the turbulence window, for the eight-tick countdown (research §5.5).
+	var beats_left := 0
+	## Short orange "the machine felt that MISS" pulse; presentation only.
+	var miss_pulse_left := 0.0
 	## 1-frame porthole flash (wrong insert). `red_1` is decoration only; the chip carries
 	## the meaning (glyph + number), never colour alone.
 	var flash_color: Color = Palette.RED_1
@@ -152,27 +158,30 @@ class ProgressRing:
 			draw_arc(center, DRUM_RADIUS + 2.0, 0.0, TAU, 48, Palette.CLEAN_GREEN, 1.0, true)
 		if turbulent:
 			_draw_turbulence_gauge(center)
+		if miss_pulse_left > 0.0 and not turbulent:
+			var fade := clampf(miss_pulse_left / MISS_PULSE_FADE_S, 0.0, 1.0)
+			draw_arc(
+				center,
+				DRUM_RADIUS + 4.0,
+				0.0,
+				TAU,
+				40,
+				Color(Palette.HAZARD_ORANGE, 0.35 + 0.55 * fade),
+				2.0,
+				true
+			)
 
+	## Eight ticks around the drum, one per remaining beat (research §5.5). No strobe: the
+	## ticks only disappear as the window drains, and the seconds label stays readable.
 	func _draw_turbulence_gauge(center: Vector2) -> void:
-		var ratio := 0.0
-		if time_total > 0.0:
-			ratio = clampf(time_left / time_total, 0.0, 1.0)
-		draw_arc(
-			center,
-			34.0,
-			deg_to_rad(-150.0),
-			deg_to_rad(-30.0),
-			16,
-			Color(Palette.SPACE_VOID, 0.6),
-			8.0,
-			true
-		)
-		for index in range(3):
-			var threshold := 1.0 - float(index + 1) / 3.0
-			var lit := ratio > threshold
-			var color := Palette.HAZARD_ORANGE if lit else Palette.SPACE_HAZE
-			var from := deg_to_rad(-150.0 + float(index) * 40.0)
-			draw_arc(center, 34.0, from, from + deg_to_rad(34.0), 10, color, 4.0, true)
+		var beat_ticks := maxi(beats_left, 0)
+		for index in range(8):
+			var lit := index < beat_ticks
+			var color := Palette.HAZARD_ORANGE if lit else Color(Palette.SPACE_HAZE, 0.55)
+			var angle := -PI * 0.5 + TAU * float(index) / 8.0
+			var from := center + Vector2(cos(angle), sin(angle)) * 40.0
+			var to := center + Vector2(cos(angle), sin(angle)) * 45.0
+			draw_line(from.round(), to.round(), color, 3.0, false)
 		var font := Fonts.pixel_font()
 		var text := "%.1f" % time_left
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x

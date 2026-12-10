@@ -4,7 +4,13 @@ extends Node
 ## Nodes react to signals; they never write these fields directly except through the API.
 
 signal stability_changed(v: float)
+## Emitted with the **applied** delta after clamping (docs/FEEDBACK_RESEARCH.md §7.1):
+## a heal at 100 % or a hit at 0 % reports 0 and does not claim a change that never happened.
+signal stability_impact(applied_delta: float, reason: StringName)
 signal combo_changed(mult: int)
+## One emission per graded throw. `cause` names the input ("throw"; future callers may add
+## their own) and `combo` is the multiplier *after* the grade was applied.
+signal grade_reported(grade: int, cause: StringName, combo: int)
 signal score_changed(v: int)
 signal phase_changed(idx: int)
 signal shift_ended(result: Dictionary)
@@ -88,19 +94,22 @@ func add_stability(delta: float, reason: String = "") -> void:
 		return
 	if stability_protected and delta < 0.0:
 		return
+	var before := stability
 	stability = clampf(stability + delta, 0.0, 100.0)
+	var applied := stability - before
+	if not is_zero_approx(applied):
+		stability_impact.emit(applied, StringName(reason))
 	stability_changed.emit(stability)
 	if stability <= 0.0:
 		end_shift(false, reason if reason != "" else "stability")
 
 
-func register_grade(grade: int) -> void:
+func register_grade(grade: int, cause: StringName = &"throw") -> void:
 	if is_ended:
 		return
 	rhythm_actions += 1
 	if grade == RhythmEvaluator.Grade.PERFECT:
 		perfect_count += 1
-		Settings.duck_music(-3.0, 0.12)
 		combo = mini(combo + int(Config.COMBO_GAIN["PERFECT"]), Config.COMBO_MAX)
 	elif grade == RhythmEvaluator.Grade.GOOD:
 		good_count += 1
@@ -111,6 +120,8 @@ func register_grade(grade: int) -> void:
 		rhythm_missed.emit()
 	max_combo = maxi(max_combo, combo)
 	combo_changed.emit(combo)
+	# Ducking belongs to the act lane, not to every PERFECT (research §3.2 G8).
+	grade_reported.emit(grade, cause, combo)
 
 
 ## Emits one short contextual line. `kind` is one of info | success | danger | rhythm.

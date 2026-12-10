@@ -968,3 +968,52 @@ conservan la raya a 32 px y las de 16 px a 30 px, sin cambiar el ritmo del menú
 - **Test**: `test_focus_underline_sits_below_the_row_text` mide la fila de 28 px y falla si la
   raya vuelve a subir.
 - **Captura**: `docs/media/menu_title.png` actualizada.
+
+## D075 — Feedback: un bus de cues, señales nuevas y el arreglo de la cámara invertida
+
+2026-12-09 · El propietario no podía decir si jugaba bien o mal («it's hard to know whether
+you're doing good, doing bad, or basically anything»). `docs/FEEDBACK_RESEARCH.md` ya tenía
+el diagnóstico y el plan P0/P1; esta entrada registra cómo se implementó y qué se puede tocar.
+
+- **`FeedbackBus` (autoload nuevo)**: `resolve(event, ctx)` es puro (sin árbol, sin RNG, sin
+  leer `Settings`) y devuelve sonido, pitch, volumen, prioridad, cooldown, máscara de motion
+  y duck. `play()` aplica la política con estado: 6 voces, robo por prioridad, guard de 40 ms
+  para el mismo sonido, cooldowns por cue, ventana de actos de 10 s (un acto no puede repetirse
+  antes) con un hold de 500 ms (≈1 beat) en el que ningún reward ni heartbeat se cuela, y
+  guard de 120 ms para cues «grandes» (prioridad ≤ 1). La matriz vive en `POLICY`.
+- **Ducking**: solo prioridad 0 (explosión) baja la música −4 dB / 250 ms. Se quitó el duck de
+  `GameState.register_grade` (un PERFECT no debe bombear el stem, G8) y el de `HazardDirector`
+  (una amenaza es peligro, no acto).
+- **Señales nuevas en `GameState`** (la API vieja queda intacta):
+  `grade_reported(grade, cause, combo)` una vez por tiro calificado, y
+  `stability_impact(applied_delta, reason)` con el delta **aplicado** tras el clamp (no el
+  pedido; un heal a 100 % no emite nada). `stability_changed` sigue alimentando la HUD.
+- **Grado y entrega separados**: el grado usa `ui_click` con escalera (PERFECT 1.50, GOOD 1.19,
+  MISS 0.70, −9/−13/−16 dB); `delivery_chime` queda solo para el chute. MISS no sacude ni hace
+  zoom; el castigo es la turbulencia de la máquina. El popup dura 520 ms (sigue por debajo de
+  un beat a 105 BPM) y PERFECT/GOOD/MISS se distinguen por forma (estrella/barra/cuadrado
+  hueco) + texto + sonido, nunca solo por color.
+- **Cámara invertida (G3)**: `DONE` (3) ya no hace hitstop ni shake; `BROKEN` (4) reproduce el
+  acto `explosion` (shake 0.50 + hitstop 0.08 + flash + duck); `TURBULENT` (2) conserva su
+  shake pequeño de 0.22. La explosión dejó de sonar en `CosmicWasher` y ahora la enruta
+  `MainLevel` por el bus, para que prioridad, duck y supresión sean globales.
+- **Combo**: ×4 y ×8 añaden una capa (`ui_click` con pitch por semitono, cap quinta) y un
+  `washer_done` bajo en ×8; no suena en cada punto. La ruptura es el tick descendente del MISS.
+- **Basura / atasco**: el shredder pone un chip local `−10` (leído de Config), 3 puffs y un
+  thud, deduplicado 250 ms por boca. El atasco ya no reutiliza `washer_explode`: usa
+  `turbulent_alarm` por el bus, conserva el chip `−12`, el buzz visual y el contador de
+  reparación del holograma; el toast dice `ATASCADA: NO ERA SU COLOR · SE REPARA`.
+- **Estabilidad legible**: cada hit/heal con razón conocida (`shredder`, `wrong_washer`,
+  `washer_explosion`, `chute`, `hazard`, `void`) pinta un número con signo y una flecha
+  (▲/▼) junto al rótulo de ESTABILIDAD; tras 1.1 s queda `NETO ±N` desde el inicio de fase.
+  `cheat`, `qa` y razones desconocidas no dicen nada.
+- **Bandas unificadas 60 / 35 / 20** en `Config.stability_band()`: la HUD, el borde y el
+  heartbeat de `MainLevel` usan la misma función. Bajo 35 suena un tick cada 2 beats; bajo 20
+  el borde late algo más rápido, sin estrobo.
+- **Turbulencia**: el anillo del tambor muestra 8 ticks (uno por beat restante) y los segundos;
+  a 4 y 2 beats restantes suena un tick de cuenta atrás.
+- **Cómo cambiarlo**: la política de mezcla en `FeedbackBus.POLICY` y `resolve()`; los cortes
+  de banda en `Config.STABILITY_*`; el mapeo de cámara en `MainLevel.CAMERA_FEEDBACK`; la
+  duración y las formas del popup en `DiegeticLayer.GRADE_*`; el delta/trend en
+  `HUD.STABILITY_DELTA_*`. Los tests `test_feedback_bus`, `test_washer_state_feedback`,
+  `test_game_state`, `test_hud_layout` y `test_shredder` fijan el contrato.

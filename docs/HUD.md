@@ -56,15 +56,22 @@ step exists.
 
 | Element | Local rect / centre | Type | Colour |
 |---|---|---|---|
-| `StabilityCaption` | `(24, 8, 120, 16)` | Regular 12 | `metal_2` |
+| `StabilityCaption` | `(24, 8, 96, 16)` | Regular 12 | `metal_2` |
+| `StabilityDelta` | `(132, 8, 90, 16)`, right | Regular 12 | arrow + sign: `hazard_orange` damage, `clean_green` heal |
 | Stability diamond | centre `(280, 16)`, r 6 | filled diamond | same colour as the bar |
-| Segmented bar | `(24, 26, 200, 16)`, 12 segments | `UITheme.draw_segments` | `> 60` `clean_green`, `35…60` `yel_2`, `< 35` `hazard_orange` |
+| Segmented bar | `(24, 26, 200, 16)`, 12 segments | `UITheme.draw_segments` | `> 60` `clean_green`, `35…60` `yel_2`, `20…35` `hazard_orange`, `< 20` `red_3` |
 | `StabilityValue` | `(238, 20, 50, 26)`, right | Bold 20 | the band colour |
 | `ComboLabel` | `(24, 54, 120, 38)` | Bold 28 | `funk_magenta` at ≥ ×4, else `metal_3` |
 | `ScoreLabel` | `(150, 54, 138, 30)`, right | Regular 20 | `metal_4`, grouped `001 240` |
 
 The numeric value, the diamond and the bar colour are three channels for one number: a
 desaturated screenshot still reads the value and the shape.
+
+`StabilityDelta` answers "what just happened": every applied hit/heal with a known reason
+(`shredder`, `wrong_washer`, `washer_explosion`, `chute`, `hazard`, `void`) shows the signed
+number and a ▲/▼ arrow for 1.1 s, then settles to `NETO ±N` since the start of the phase.
+`cheat`, `qa` and unknown reasons stay silent. The arrow is drawn by `HudGlyphs.draw_arrow`
+and the number is a Label, so the cue survives a desaturated screenshot.
 
 `set_danger(true)` (or `< 35` stability) pulses the bar and draws a 2 px `hazard_orange`
 border over the plaque; under `Settings.reduce_motion` the border is static.
@@ -118,8 +125,9 @@ At 125 % the plaques cover more of the wall band (expected). The world is never 
 | `set_objective(text: String)` | MainLevel | Ribbon copy, truncated to 46 chars, alpha reset to 100 % |
 | `set_step(index: int, total: int)` | tutorial driver | 1-based `PASO n/m` in the clock slot (only rendered in tutorial mode) |
 | `set_tutorial_mode(on: bool)` | MainLevel, tutorial screen | Hides BPM + score, keeps stability, swaps the clock for the step |
-| `set_danger(on: bool)` | MainLevel, hazard band | Pulses the bar + plaque border |
-| `show_grade(grade: int)` | MainLevel `_show_grade` | Forwards to the world layer; writes `GradeLabel.text` (invisible) for tests |
+| `set_danger_band(band: int)` | MainLevel, unified bands | 0–3; pulses the bar + plaque border at 2–3 |
+| `set_danger(on: bool)` | older callers / tests | Alias for band 2 or 0 |
+| `show_grade(grade: int)` | MainLevel `_show_grade` | Forwards to the world layer; writes `GradeLabel.text` (invisible) for tests. The sound lives in `FeedbackBus` |
 | `flash_reward(points: int)` | MainLevel on delivery | `+points` float near plaque B |
 | `clock_text() -> String` | tests, debug | `Config.clock_string(shift_time)` — unaffected by tutorial mode |
 | `set_hud_scale(factor: float)` | Settings callback | Clamped to `Config.HUD_SCALE_OPTIONS` |
@@ -139,7 +147,7 @@ a safety net so the grades are never mute; MainLevel may own the layer instead.
 |---|---|
 | `refresh_now()` | Rescan groups + recompute state + repaint (tests, callers that cannot wait 0.5 s) |
 | `advance(delta)` | Steppable `_process` body |
-| `show_grade(grade: int)` | Grade popup at the action for 380 ms |
+| `show_grade(grade: int)` | Grade popup at the action for 520 ms |
 | `set_gamepad_hint(enabled: bool)` | Forces the Ⓐ/Ⓧ prompt glyphs (tests, sandbox) |
 | `ring_radius()`, `ring_width()`, `ring_alpha()` | Pulse-ring geometry probes |
 | `reticle_state() -> StringName` | `none` / `washer_ok` / `washer_no` / `chute` |
@@ -224,14 +232,19 @@ Under the held item: `ROJO · LISO · 100` (colour, pattern, points), max 26 cha
 
 ### 3.5 Grade popup
 
-At the action, not at the screen centre: PERFECTO (40 px, `funk_magenta`, 8-spark fan), BIEN
-(32 px, `funk_cyan`), FUERA DE RITMO (28 px, `metal_1`). 380 ms, scale 1.3 → 1.0 with a float
-up; under `reduce_motion` the scale and the rise are removed and only the fade remains.
+At the action, not at the screen centre: PERFECTO (40 px, `funk_magenta`, 8-spark fan, star
+marker), BIEN (32 px, `funk_cyan`, bar marker), FUERA DE RITMO (28 px, `metal_1`, hollow
+square marker). 520 ms — shorter than one beat at 105 BPM, so a popup can never cover two
+judgements — with scale 1.3 → 1.0 and a float up; under `reduce_motion` the scale, the rise
+and the sparks are removed, but the marker, text and fade remain. Shape + text + sound
+distinguish the three grades; colour is never the only channel.
 
 ### 3.6 Turbulence path
 
 The nearest TURBULENT washer gets one thin dashed `hazard_orange` line from its mouth to Pip,
-pulsing at 1.8 Hz. No full-screen flash, no strobe.
+pulsing at 1.8 Hz. No full-screen flash, no strobe. The drum's `ProgressRing` draws eight
+ticks, one per remaining beat of the `min(5 s, 8 beats)` window, plus the seconds label; a
+quiet countdown tick plays at 4 and 2 beats left.
 
 ---
 
@@ -248,7 +261,8 @@ pulsing at 1.8 Hz. No full-screen flash, no strobe.
 | Pattern moteado | `metal_3` | ⁘ three dots | `MOTEADO` |
 | Stability > 60 | `clean_green` | bar + ◆ + number | — |
 | Stability 35…60 | `yel_2` | bar + ◆ + number | — |
-| Stability < 35 / `set_danger` | `hazard_orange` | bar + ◆ + number + pulsing border | — |
+| Stability 20…35 | `hazard_orange` | bar + ◆ + number + pulsing border | heartbeat every 2 beats |
+| Stability < 20 | `red_3` | bar + ◆ + number + faster pulsing border | heartbeat every 2 beats |
 | Rhythm / player | `funk_cyan` | ring, brackets, cross, tracer | `¡AHORA!` |
 | Reward / perfect | `funk_magenta` | sparks, combo ≥ ×4 | `PERFECTO` |
 | Clean / delivered | `clean_green` | chevron, `LIMPIA` tag | `ENTREGAR` |

@@ -66,11 +66,11 @@ const TURBULENCE_VIBRATION_PX := 4.0
 const TURBULENCE_VIBRATION_HZ := 2.0
 ## Two alarm beeps on the beat, then silence (not a looping siren).
 const ALARM_BEEPS := 2
+## A MISS is not the punishment; this is the short "the machine felt that" ring pulse.
+const MISS_PULSE_S := 0.25
 
 const DRUM_DB := -16.0
 const DONE_DB := -8.0
-const EXPLODE_DB := -6.0
-const JAM_DB := -11.0
 const ALARM_DB := -9.0
 const BUZZ_DB := -12.0
 const CLICK_DB := -12.0
@@ -128,6 +128,8 @@ var _porthole_flash_color: Color = Palette.RED_1
 var _porthole_flash_left := 0.0
 var _turbulence_limit_s := 0.0
 var _turbulence_elapsed := 0.0
+var _last_countdown_beats := -1
+var _miss_pulse_left := 0.0
 var _start_pending := false
 var _bell_repeat := 0.0
 var _buzz_left := 0.0
@@ -315,6 +317,19 @@ func strike(grade: int) -> bool:
 	return true
 
 
+## Presentation-only link from a MISS throw to the machine that received it: one short
+## orange ring pulse. It does not change turbulence or stability (research §5.1).
+func pulse_miss() -> void:
+	_miss_pulse_left = MISS_PULSE_S
+	if _ring != null:
+		_ring.visible = true
+		_ring.queue_redraw()
+
+
+func miss_pulse_active() -> bool:
+	return _miss_pulse_left > 0.0
+
+
 ## The mouth's entry point. `grade` is the throw's rhythm grade when the caller knows it.
 func try_accept(item: Node, grade: int = WasherFSM.GRADE_UNKNOWN) -> bool:
 	if item == null or not is_instance_valid(item):
@@ -354,13 +369,16 @@ func _jam_with(item: Node) -> bool:
 	GameState.add_stability(Config.STABILITY_WRONG_WASHER, "wrong_washer")
 	GameState.wrong_washer_count += 1
 	GameState.notify_wrong_washer()
-	_play_oneshot("explode", JAM_DB)
-	_play_buzz()
+	# The jam is recoverable: it must not reuse the explosion sample (research §3.2 G6).
+	# The bus plays one alarm beep; the visual buzz lives in the porthole flash.
+	FeedbackBus.play(&"jam")
 	_flash_porthole(Palette.HAZARD_ORANGE)
 	_shake_left = FEEDBACK_S
 	_spawn_text(tr("¡ATASCADA!"), 20, Palette.HAZARD_ORANGE)
-	WasherFX.make_chip(self, "-12", false, Palette.HAZARD_ORANGE)
-	GameState.emit_feedback(tr("LAVADORA ATASCADA: NO ERA SU COLOR"), &"danger")
+	WasherFX.make_chip(
+		self, "-%d" % int(absf(Config.STABILITY_WRONG_WASHER)), false, Palette.HAZARD_ORANGE
+	)
+	GameState.emit_feedback(tr("ATASCADA: NO ERA SU COLOR · SE REPARA"), &"danger")
 	_handle_events(_fsm.take_events())
 	_sync_state()
 	_update_visuals(0.0)
@@ -513,12 +531,14 @@ func _start_drum() -> void:
 func _on_turbulent(limit: float) -> void:
 	_turbulence_limit_s = maxf(limit, 0.0)
 	_turbulence_elapsed = 0.0
+	_last_countdown_beats = -1
 	_alarm_pending = ALARM_BEEPS
 
 
 func _on_turbulence_resolved(grade: int) -> void:
 	_alarm_pending = 0
 	_turbulence_elapsed = 0.0
+	_last_countdown_beats = -1
 	turbulence_resolved.emit(grade)
 	_play_oneshot("click", CLICK_DB)
 
@@ -544,7 +564,8 @@ func _locked_text() -> String:
 func _on_exploded(items: Array) -> void:
 	_stop_loop()
 	_alarm_pending = 0
-	_play_oneshot("explode", EXPLODE_DB)
+	# The explosion is an act cue: `MainLevel` routes state 4 through FeedbackBus so the
+	# sound, shake, hitstop and duck obey one global priority rule (research §5.4/§7.1).
 	_spawn_explosion_fx()
 	_spawn_text("¡EXPLOSIÓN!", 24, Palette.HAZARD_ORANGE)
 	WasherFX.make_chip(self, tr("AVERIADA"), true, Palette.HAZARD_ORANGE)
@@ -619,7 +640,9 @@ func _reject(item: Node, reason: StringName) -> void:
 			GameState.add_stability(Config.STABILITY_WRONG_WASHER, "wrong_washer")
 			GameState.wrong_washer_count += 1
 			# Local and small: a -12 chip with a glyph, a 1-frame porthole flash and a buzz.
-			_spawn_chip("-12", false, Palette.HAZARD_ORANGE)
+			_spawn_chip(
+				"-%d" % int(absf(Config.STABILITY_WRONG_WASHER)), false, Palette.HAZARD_ORANGE
+			)
 			_flash_porthole(Palette.RED_1)
 			_play_buzz()
 			_flash_rim(Palette.HAZARD_ORANGE)
@@ -718,6 +741,7 @@ func _update_visuals(delta: float) -> void:
 	if rim_was > 0.0 and _rim_left <= 0.0:
 		queue_redraw()
 	_porthole_flash_left = maxf(_porthole_flash_left - delta, 0.0)
+	_miss_pulse_left = maxf(_miss_pulse_left - delta, 0.0)
 	var bell_due := _bell_repeat > 0.0 and _bell_repeat - delta <= 0.0
 	_bell_repeat = maxf(_bell_repeat - delta, 0.0)
 	_buzz_left = maxf(_buzz_left - delta, 0.0)
@@ -842,16 +866,29 @@ func _refresh_ring() -> void:
 		_:
 			mode = 0
 	ring_color = color
-	_ring.visible = mode != 0 or _porthole_flash_left > 0.0
+	_ring.visible = mode != 0 or _porthole_flash_left > 0.0 or _miss_pulse_left > 0.0
 	_ring.set(&"mode", mode)
 	_ring.set(&"progress", interact_progress() if _interacting else _fsm.get_progress())
 	_ring.set(&"ring_color", color)
 	_ring.set(&"turbulent", state == WasherFSM.State.TURBULENT)
 	_ring.set(&"time_left", maxf(_turbulence_limit_s - _turbulence_elapsed, 0.0))
 	_ring.set(&"time_total", maxf(_turbulence_limit_s, 0.001))
+	_ring.set(&"beats_left", _turbulence_beats_left())
+	_ring.set(&"miss_pulse_left", _miss_pulse_left)
 	_ring.set(&"flash_color", _porthole_flash_color)
 	_ring.set(&"flash_left", _porthole_flash_left)
 	_ring.queue_redraw()
+
+
+## Beats left before the turbulence limit, for the eight-tick countdown (research §5.5).
+func _turbulence_beats_left() -> int:
+	if _turbulence_limit_s <= 0.0:
+		return 0
+	var beat_s := BeatConductor.beat_seconds()
+	if beat_s <= 0.0:
+		return 0
+	var left := maxf(_turbulence_limit_s - _turbulence_elapsed, 0.0)
+	return clampi(int(ceil(left / beat_s)), 0, Config.TURBULENCE_TIMEOUT_BEATS)
 
 
 func _refresh_glow() -> void:
@@ -882,6 +919,14 @@ func _refresh_audio_beat(delta: float) -> void:
 	if _fsm.get_state() == WasherFSM.State.TURBULENT and _alarm_pending > 0:
 		_alarm_pending -= 1
 		_play_oneshot("alarm", ALARM_DB)
+	if _fsm.get_state() == WasherFSM.State.TURBULENT and not _interacting:
+		# Two remaining-beat ticks (4 and 2) make the deadline audible as well as visible.
+		var beats_left := _turbulence_beats_left()
+		if (beats_left == 4 or beats_left == 2) and beats_left != _last_countdown_beats:
+			_last_countdown_beats = beats_left
+			FeedbackBus.play(&"turbulence_tick")
+		elif beats_left != 4 and beats_left != 2:
+			_last_countdown_beats = -1
 
 
 func _collect_done_items() -> void:
@@ -1017,7 +1062,6 @@ func _ensure_audio() -> void:
 	_sfx = {
 		"drum": _load_stream("washer_drum", true),
 		"done": _load_stream("washer_done", false),
-		"explode": _load_stream("washer_explode", false),
 		"alarm": _load_stream("turbulent_alarm", false),
 		"click": _load_stream("ui_click", false),
 	}

@@ -277,3 +277,28 @@ Updated after every milestone/workstream. Times are local (America/Bogota).
   24/24, `test_title_screen` 15/15. Full suite 791 tests / 787 passing; the 4 record-table
   failures are the same pre-existing ones that fail on `main`.
 - Captures refreshed: `docs/media/intro_01.png` … `intro_08.png`, `docs/media/menu_title.png`.
+
+## 2026-12-09 — Feedback pass: reward, punishment and the inverted camera (D075)
+
+- **`FeedbackBus` autoload**: pure `resolve(event, ctx)` plus a stateful `play()` with six
+  voices, priority stealing, a 40 ms same-sound guard, per-cue cooldowns, a 10 s act window,
+  a 500 ms act hold, a 120 ms big-cue guard and ducking only for priority-0 acts. The
+  suppression matrix lives in `POLICY`; no new audio asset was added.
+- **`GameState` signals**: `grade_reported(grade, cause, combo)` once per graded throw and
+  `stability_impact(applied_delta, reason)` with the post-clamp delta. `register_grade` no
+  longer ducks the music; `HazardDirector` no longer ducks either.
+- **Grade clarity**: grade ticks are `ui_click` at 1.50 / 1.19 / 0.70 and `delivery_chime`
+  stays delivery-only. MISS has no shake and no zoom. The popup lasts 520 ms and adds a shape
+  marker (star / bar / hollow square) on top of text + sound. ×4 and ×8 add a combo layer.
+- **Camera map fixed (G3)**: `DONE` is silent, `BROKEN` plays the act `explosion`
+  (0.50 shake + 0.08 hitstop + flash + duck), `TURBULENT` keeps 0.22. The explosion one-shot
+  moved from `CosmicWasher` to `MainLevel` so one policy owns it.
+- **Punishment**: the shredder now puts a `−10` chip, three puffs and a thud at the mouth
+  (250 ms dedupe per mouth); the jam no longer borrows `washer_explode` (bus `jam` +
+  `turbulent_alarm`) and its toast names the self-repair. The jam/explosion chips read Config.
+- **Legibility**: a signed delta + ▲/▼ arrow next to ESTABILIDAD, settling into `NETO ±N`
+  since the start of the phase; unified bands 60 / 35 / 20; a heartbeat every two beats below
+  35 %; eight turbulence ticks around the drum plus countdown ticks at 4 and 2 beats.
+- Gates: `gdlint` clean, `gdformat` clean, full suite **830 tests / 14 698 asserts, all
+  green**. Captures: `docs/media/feedback_grade.png` (PERFECTO popup, −10 delta, danger band)
+  and `docs/media/feedback_danger.png` (critical stability + NETO trend).

@@ -229,3 +229,55 @@ func test_the_toast_may_dip_into_the_field_but_never_past_128_px() -> void:
 	assert_true(toast.visible)
 	assert_gte(toast.position.y, 100.0, "never over the belt lane")
 	assert_lte(toast.position.y + toast.size.y, 128.0, "never deeper than 20 px into the field")
+
+
+# --- Stability delta / trend and unified bands (D075) -----------------------
+
+
+func test_stability_bands_are_shared_with_the_level() -> void:
+	assert_eq(Config.stability_band(100.0), 0)
+	assert_eq(Config.stability_band(61.0), 0)
+	assert_eq(Config.stability_band(60.0), 1)
+	assert_eq(Config.stability_band(35.0), 1)
+	assert_eq(Config.stability_band(34.5), 2)
+	assert_eq(Config.stability_band(20.0), 2)
+	assert_eq(Config.stability_band(19.0), 3)
+
+
+func test_stability_delta_shows_the_applied_number_then_the_phase_trend() -> void:
+	var hud := _open_hud()
+	GameState.add_stability(-10.0, "shredder")
+	assert_eq(hud.readout()["stability_delta"], "-10")
+	hud.tick(1.2)
+	assert_eq(hud.readout()["stability_delta"], "NETO -10", "the trend survives the flash")
+
+
+func test_unknown_qa_and_cheat_reasons_stay_silent() -> void:
+	var hud := _open_hud()
+	GameState.add_stability(-10.0, "qa")
+	assert_eq(hud.readout()["stability_delta"], "")
+	GameState.add_stability(5.0, "cheat")
+	assert_eq(hud.readout()["stability_delta"], "")
+
+
+func test_stability_delta_does_not_collide_with_the_plaque_rows() -> void:
+	var hud := _open_hud()
+	var delta := hud.get_node("PlaqueB/StabilityDelta") as Control
+	var caption := hud.get_node("PlaqueB/StabilityCaption") as Control
+	var value := hud.get_node("PlaqueB/StabilityValue") as Control
+	var delta_rect := Rect2(delta.position, delta.size)
+	assert_false(delta_rect.intersects(Rect2(caption.position, caption.size)))
+	assert_false(delta_rect.intersects(Rect2(value.position, value.size)))
+	assert_lte(delta.position.x + delta.size.x, 228.0, "ends before the numeric value")
+
+
+func test_critical_band_has_its_own_shape_and_colour() -> void:
+	var hud := _open_hud()
+	GameState.stability = 19.0
+	assert_eq(hud.stability_color(), Palette.RED_3)
+	GameState.stability = 20.0
+	assert_eq(hud.stability_color(), Palette.HAZARD_ORANGE)
+	GameState.stability = 35.0
+	assert_eq(hud.stability_color(), Palette.YEL_2)
+	GameState.stability = 61.0
+	assert_eq(hud.stability_color(), Palette.CLEAN_GREEN)

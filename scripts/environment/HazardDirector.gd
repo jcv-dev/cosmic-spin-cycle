@@ -372,7 +372,7 @@ func _hit(kind: int) -> void:
 	else:
 		Juice.hitstop(0.05)
 	Juice.shake(0.45, 0.3)
-	Settings.duck_music(-4.0, 0.15)
+	# Ducking is reserved for act cues (FeedbackBus priority 0); a hazard is danger, not act.
 	_play(_impact, 0.95, -8.0)
 
 

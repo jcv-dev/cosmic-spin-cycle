@@ -24,6 +24,7 @@ Config="*res://scripts/autoload/Config.gd"
 Settings="*res://scripts/autoload/Settings.gd"
 GameState="*res://scripts/autoload/GameState.gd"
 Juice="*res://scripts/autoload/Juice.gd"
+FeedbackBus="*res://scripts/autoload/FeedbackBus.gd"
 BeatConductor="*res://scenes/main/BeatConductor.tscn"
 
 [display]

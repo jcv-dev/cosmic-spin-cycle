@@ -80,3 +80,43 @@ func test_set_phase_emits_once_per_change() -> void:
 	assert_signal_emit_count(GameState, "phase_changed", 1)
 	GameState.set_phase(2)
 	assert_signal_emit_count(GameState, "phase_changed", 1)
+
+
+# --- Feedback signals (D075) ------------------------------------------------
+
+
+func test_stability_impact_reports_the_applied_delta() -> void:
+	watch_signals(GameState)
+	GameState.stability = 95.0
+	GameState.add_stability(-10.0, "shredder")
+	assert_signal_emit_count(GameState, "stability_impact", 1)
+	assert_signal_emitted_with_parameters(GameState, "stability_impact", [-10.0, &"shredder"])
+
+
+func test_stability_impact_is_silent_when_protected() -> void:
+	GameState.stability_protected = true
+	watch_signals(GameState)
+	GameState.add_stability(-12.0, "wrong_washer")
+	assert_signal_emit_count(GameState, "stability_impact", 0)
+	assert_almost_eq(GameState.stability, 100.0, 0.0001)
+
+
+func test_stability_impact_is_silent_when_clamped_to_zero() -> void:
+	GameState.stability = 100.0
+	watch_signals(GameState)
+	GameState.add_stability(Config.STABILITY_CHUTE_DELIVERY, "chute")
+	assert_signal_emit_count(GameState, "stability_impact", 0, "a heal at 100 % changes nothing")
+
+
+func test_grade_reported_fires_once_per_grade_with_the_combo() -> void:
+	watch_signals(GameState)
+	GameState.register_grade(RhythmEvaluator.Grade.PERFECT)
+	assert_signal_emit_count(GameState, "grade_reported", 1)
+	assert_signal_emitted_with_parameters(
+		GameState, "grade_reported", [RhythmEvaluator.Grade.PERFECT, &"throw", 3]
+	)
+	GameState.register_grade(RhythmEvaluator.Grade.MISS)
+	assert_signal_emit_count(GameState, "grade_reported", 2)
+	assert_signal_emitted_with_parameters(
+		GameState, "grade_reported", [RhythmEvaluator.Grade.MISS, &"throw", 1]
+	)

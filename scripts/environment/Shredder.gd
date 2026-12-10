@@ -13,6 +13,10 @@ extends Area2D
 ## Emitted once per body that feeds the grinder.
 signal item_consumed(body: Node)
 
+## One local chip + thud per mouth, deduped so three belts losing at once cannot buzz
+## (docs/FEEDBACK_RESEARCH.md §5.2). Per-mouth means per node, not global.
+const FEEDBACK_DEDUPE_MS := 250
+
 ## Footprint in world pixels (32 art px square in `data/layout.json`).
 @export var shredder_size := Vector2(32.0, 32.0) * float(Config.ART_SCALE)
 @export var shredder_id: StringName = &""
@@ -20,10 +24,37 @@ signal item_consumed(body: Node)
 @export var spin_speed := 2.0
 
 var consumed_count := 0
+var feedback_count := 0
 
 var _consumed: Dictionary = {}
 var _spin := 0.0
+var _last_feedback_ms := -1
 var _shape_node: CollisionShape2D
+
+
+## Three deterministic metal puffs at the mouth; reduce-motion suppresses particles only.
+class PuffBurst:
+	extends Node2D
+
+	const LIFETIME := 0.4
+
+	var _age := 0.0
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age >= LIFETIME:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var t := clampf(_age / LIFETIME, 0.0, 1.0)
+		var ink := Color(EnvironmentPalette.color("metal_2"), 0.55 * (1.0 - t))
+		for index in range(3):
+			var angle := -2.25 + float(index) * 0.55
+			var radius := 6.0 + 18.0 * t
+			var at := Vector2(cos(angle), sin(angle)) * radius
+			draw_circle(at, 3.0 + 4.0 * t, ink)
 
 
 func _ready() -> void:
@@ -79,9 +110,29 @@ func consume(body: Node) -> bool:
 	GameState.add_stability(Config.STABILITY_FELL_OFF_BELT, "shredder")
 	GameState.dropped_count += 1
 	consumed_count += 1
+	_emit_loss_feedback()
 	item_consumed.emit(body)
 	body.queue_free()
 	return true
+
+
+## The cost is applied by a node that used to draw nothing. Put the number and the sound at
+## the mouth, once per 250 ms per mouth (research §5.2).
+func _emit_loss_feedback() -> void:
+	var now := Time.get_ticks_msec()
+	if _last_feedback_ms >= 0 and now - _last_feedback_ms < FEEDBACK_DEDUPE_MS:
+		return
+	_last_feedback_ms = now
+	feedback_count += 1
+	WasherFX.make_chip(
+		self, "-%d" % int(absf(Config.STABILITY_FELL_OFF_BELT)), false, Palette.HAZARD_ORANGE
+	)
+	if not Settings.reduce_motion:
+		var puffs := PuffBurst.new()
+		puffs.name = "PuffBurst"
+		puffs.z_index = 3
+		add_child(puffs)
+	FeedbackBus.play(&"shredder")
 
 
 ## True for anything the grinder should accept: a rigid body that declares itself an item.
