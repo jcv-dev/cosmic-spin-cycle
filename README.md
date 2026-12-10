@@ -18,9 +18,11 @@ right black-hole washing machine **on the beat** before the doors open at 06:00.
 tutorial, dirty laundry rides three belts, four washing machines sit in the corners with
 their requirement holograms, and clean items go into the central delivery chute.
 
-- **Menu & flow** — a living-diorama title with five entries (Iniciar turno · Tutorial ·
-  Calibración de audio · Opciones · Salir), first-run tutorial prompt, pause overlay with
-  controls, options (volumes, calibration, fullscreen, reduce motion, HUD scale, haptics),
+- **Menu & flow** — a living-diorama title with seven entries (Iniciar turno · Tutorial ·
+  Historia · Calibración de audio · Récords · Opciones · Salir), the intro letter on every
+  launch (skippable with ESC), first-run tutorial prompt, pause overlay with controls,
+  options (volumes, calibration, fullscreen, reduce motion, HUD scale, haptics), and a shift
+  that closes with an acta (ACTA DE CIERRE / ACTA DE SINIESTRO, skippable) before the
   victory/defeat end screen with rank S/A/B/C, stats, seed and instant restart.
 - **Tutorial** — seven gated steps on the real level (~2:30, hard cap 4:00): move → grab →
   throw → throw on beat → match the washer → strike a turbulent machine → deliver. Skippable
@@ -86,9 +88,10 @@ en la tapa verde antes de las **06:00** (480 s). Si la estabilidad del tejido c�
 | Pausa / volver | `Esc` | Start |
 
 **Sistemas que conviene conocer.**
-- **Carta de Vesta**: la primera vez que abres el juego, Vesta te deja una carta de ocho
-  páginas contando de dónde sale la lavandería y qué se juega esa noche. Se pasa con
-  `Espacio`, se vuelve con `←` y se cierra con `Esc`; se relee desde **HISTORIA** en el título.
+- **Carta de Vesta**: cada vez que abres el juego, Vesta te deja una carta de ocho páginas
+  contando de dónde sale la lavandería y qué se juega esa noche. Se pasa con `Espacio`, se
+  vuelve con `←` y se salta con `Esc` (la pista está en pantalla); se relee desde
+  **HISTORIA** en el título.
 - **Dificultad** (Opciones → Dificultad): TRANQUILO, ESTÁNDAR o CAÓTICO. Cambia densidad de
   amenazas, daño, i-frames, velocidad de cintas, índice de vacío y tolerancia rítmica.
 - **Récords** (menú principal → RÉCORDS): top 10 por dificultad, guardado en tu equipo.

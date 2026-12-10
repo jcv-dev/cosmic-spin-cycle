@@ -67,11 +67,14 @@ identidades técnicas (`Cosmic Spin Cycle Dev`, `a2-audio`), no por personas. Do
 
 - **Objetivo**: lavar los planetas sucios y entregarlos en la tapa verde antes de las 06:00
   sin que la estabilidad llegue a cero.
-- **Inicio**: menú → *Iniciar turno* → prompt de primer arranque (tutorial recomendado) →
-  turno a las 00:00 con 98 apariciones planificadas.
-- **Final**: a las 06:00 se evalúa la estabilidad; la pantalla final muestra rango S/A/B/C,
-  lavadas, entregadas, precisión, combo máximo, puntos y semilla. La derrota llega si la
-  estabilidad toca 0 (o si una lavadora averiada no se atiende).
+- **Inicio**: la carta de Vesta se reproduce en cada arranque del juego (se salta con `Esc`,
+  0,6 s de gracia) → menú → *Iniciar turno* → prompt de primer arranque (tutorial
+  recomendado) → turno a las 00:00 con 98 apariciones planificadas.
+- **Final**: a las 06:00 se evalúa la estabilidad; el turno se cierra con un acta
+  (`ACTA DE CIERRE` en victoria, `ACTA DE SINIESTRO` en derrota), omitible con
+  `Esc`/`Espacio`/`Enter`, y luego la pantalla final muestra rango S/A/B/C, lavadas,
+  entregadas, precisión, combo máximo, puntos y semilla. La derrota llega si la estabilidad
+  toca 0 (o si una lavadora averiada no se atiende).
 - **Reinicio**: `REPETIR` en menos de 0,5 s, con la misma semilla; `NUEVA SEMILLA` genera otro
   turno. No hay callejones sin salida.
 - **Tutorial**: 7 pasos sobre el nivel real, omitible y repetible; persiste en
