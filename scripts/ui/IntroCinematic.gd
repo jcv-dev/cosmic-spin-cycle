@@ -94,19 +94,22 @@ const GRIME_WORLDS: Array[Dictionary] = [
 ]
 const GLOVE_CENTER := Vector2(760.0, 348.0)
 const GLOVE_RADIUS := 96.0
-## The prelude (D069): Pip arrives at the desk, picks the letter up and only then does it
-## open. Nothing here waits for the player except the last frame.
-const PRELUDE_S := 3.0
+## The arrival (D069/D071): Pip walks to the desk, reads five dialogue boxes, then the
+## letter rises from the bottom of the frame. After the last page the job is his: one more
+## box, then he leaves the screen. The only automatic clock is the arrival itself.
 const PRELUDE_FADE_IN_S := 0.30
 const PRELUDE_RUN_END_S := 1.70
-const PRELUDE_GRAB_S := 2.10
-const PRELUDE_EXIT_S := 2.60
-const LETTER_FADE_S := 0.35
+const LETTER_RISE_S := 0.65
+const LETTER_CLOSE_S := 0.50
+const EXIT_S := 1.80
 const PRELUDE_HINT := "ESPACIO SALTAR LA INTRO"
+const DIALOGUE_HINT := "ESPACIO CONTINUAR"
+const DIALOGUE_SPEAKER := "PIP"
+const DIALOGUE_RECT := Rect2(210.0, 546.0, 860.0, 148.0)
 ## Pip's walk-in, in screen px. He comes from off-frame right and stops at the desk.
 const PIP_ENTRY_X := 1420.0
 const PIP_STOP_X := 764.0
-const PIP_EXIT_X := 1260.0
+const PIP_LEAVE_X := -180.0
 const PIP_FEET_Y := 644.0
 const PIP_ZOOM := 2.5
 ## The folded note he picks up, on the desk.
@@ -133,9 +136,9 @@ const PAGE_MOTION_S := 3.0
 const QA_TYPED_TIME := 40.0
 const HINT_FORWARD := "ESPACIO PASAR PÁGINA · ← VOLVER · ESC SALTAR"
 const HINT_LAST := "ESPACIO CERRAR LA CARTA · ← VOLVER · ESC SALTAR"
-const SIGNATURE := "— VESTA. YA ME FUI."
-const LETTERHEAD := "COOPERATIVA DE HIGIENE CÓSMICA"
-const LETTERHEAD_SUB := "SUCURSAL BORDE DEL VACÍO · INTERCOMUNICADOR"
+const SIGNATURE := "— VESTA. YA ME FUI. CUMPLA."
+const LETTERHEAD := "COOPERATIVA IMPERIAL DE HIGIENE CÓSMICA"
+const LETTERHEAD_SUB := "DIRECCIÓN IMPERIAL · SUCURSAL BORDE DEL VACÍO"
 
 var _page := 0
 var _page_time := 0.0
@@ -164,7 +167,14 @@ var _card: Control
 var _prelude_hint: Label
 var _phase: StringName = &"arrive"
 var _prelude_t := 0.0
-var _letter_fade := 0.0
+var _book_t := 1.0
+var _exit_t := 0.0
+var _dialogue_index := 0
+var _dialogue_layer: Control
+var _dialogue_text: Label
+var _dialogue_name: Label
+var _dialogue_hint: Label
+var _letter_layer: Control
 ## How many children were added before the letter, so the prelude can toggle as a block.
 var _prelude_children := 0
 
@@ -177,12 +187,13 @@ func _ready() -> void:
 	_reduce_motion = Settings.reduce_motion
 	_seed_motes()
 	_build_desk()
+	_build_dialogue()
 	_prelude_children = get_child_count()
-	_build_photo()
 	_build_letter()
+	_build_photo()
 	UITheme.wire_audio(self)
 	if _reduce_motion:
-		_enter_letter(true)
+		_begin_dialogue()
 	_seek_from_cli()
 	render()
 
@@ -196,13 +207,27 @@ func advance(delta: float) -> void:
 	if _done:
 		return
 	_time += delta
-	if _phase == &"arrive":
-		_prelude_t += delta
-		if _prelude_t >= PRELUDE_S:
-			_enter_letter()
-	else:
-		_page_time += delta
-		_letter_fade += delta
+	match _phase:
+		&"arrive":
+			_prelude_t += delta
+			if _prelude_t >= PRELUDE_RUN_END_S:
+				_begin_dialogue()
+		&"opening":
+			_book_t = minf(1.0, _book_t + delta / LETTER_RISE_S)
+			if _book_t >= 1.0:
+				_enter_letter()
+		&"letter":
+			_page_time += delta
+		&"closing":
+			_book_t = maxf(0.0, _book_t - delta / LETTER_CLOSE_S)
+			if _book_t <= 0.0:
+				_begin_farewell()
+		&"exit":
+			_exit_t += delta
+			if _exit_t >= EXIT_S:
+				_finish()
+		_:
+			pass
 	_turn_t = minf(1.0, _turn_t + delta / TURN_S)
 	render()
 
@@ -214,11 +239,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _time < SKIP_GRACE_S:
 			return
 		get_viewport().set_input_as_handled()
-		# ESC before reading anything just skips the arrival; the letter stays open.
-		if _phase == &"arrive":
-			_enter_letter()
-		else:
-			skip()
+		skip()
 		return
 	if event.is_action_pressed("ui_left"):
 		back()
@@ -253,23 +274,27 @@ func is_done() -> bool:
 func forward() -> void:
 	if _done:
 		return
-	if _phase == &"arrive":
-		_enter_letter()
-		return
-	if _page_time < TURN_COOLDOWN_S:
-		return
-	if _page >= TIMELINE.page_count() - 1:
-		_finish()
-		return
-	_turn(1)
+	match _phase:
+		&"arrive":
+			_begin_dialogue()
+		&"dialogue":
+			_advance_dialogue()
+		&"farewell":
+			_begin_exit()
+		&"letter":
+			if _page_time < TURN_COOLDOWN_S:
+				return
+			if _page >= TIMELINE.page_count() - 1:
+				_begin_closing()
+				return
+			_turn(1)
+		_:
+			pass
 
 
 ## Previous page. Page one has no back, so ← does nothing there.
 func back() -> void:
-	if _done:
-		return
-	if _phase == &"arrive":
-		_enter_letter()
+	if _done or _phase != &"letter":
 		return
 	if _page_time < TURN_COOLDOWN_S:
 		return
@@ -289,18 +314,34 @@ func skip() -> void:
 
 ## Jumps straight to a page, fully typed (QA, screenshots, tests).
 func seek_page(index: int) -> void:
-	if _phase == &"arrive":
-		_enter_letter(true)
+	if _phase != &"letter":
+		_enter_letter()
 	_page = clampi(index, 0, TIMELINE.page_count() - 1)
 	_page_time = QA_TYPED_TIME
-	_letter_fade = LETTER_FADE_S
 	_turn_t = 1.0
 	render()
 
 
-## `arrive` while Pip walks in, `letter` once the pages are readable.
+## `arrive` while Pip walks in, `dialogue` while he reads the offer, `opening` while the
+## sheet rises, `letter` once the pages are readable, `closing` when he finishes, `farewell`
+## for his last line and `exit` while he walks off screen.
 func phase() -> StringName:
 	return _phase
+
+
+## Index of the visible arrival dialogue box.
+func dialogue_index() -> int:
+	return _dialogue_index
+
+
+## Text of the visible arrival dialogue box (the farewell has its own phase).
+func dialogue_line() -> String:
+	return TIMELINE.dialogue_line(_dialogue_index)
+
+
+## True once the letter's last page has been closed and Pip has not left yet.
+func is_reading_done() -> bool:
+	return _phase == &"farewell" or _phase == &"exit"
 
 
 ## The prelude clock, in seconds since the desk appeared.
@@ -309,15 +350,70 @@ func prelude_clock() -> float:
 
 
 ## Leaves the arrival animation and starts reading page one (idempotent).
-func _enter_letter(instant: bool = false) -> void:
-	if _phase == &"letter":
+func _begin_dialogue() -> void:
+	_phase = &"dialogue"
+	_prelude_t = PRELUDE_RUN_END_S
+	_dialogue_index = 0
+	render()
+
+
+func _advance_dialogue() -> void:
+	if _dialogue_index + 1 < TIMELINE.dialogue_count():
+		_dialogue_index += 1
+		render()
 		return
-	_phase = &"letter"
+	_begin_opening()
+
+
+func _begin_opening() -> void:
+	_phase = &"opening"
+	_book_t = 0.0
 	_page = 0
 	_page_time = 0.0
 	_turn_t = 1.0
 	_turn_dir = 1
-	_letter_fade = LETTER_FADE_S if instant else 0.0
+	_card.visible = false
+	if _reduce_motion:
+		_enter_letter()
+		return
+	render()
+
+
+func _enter_letter() -> void:
+	if _phase == &"letter":
+		return
+	_phase = &"letter"
+	_book_t = 1.0
+	_page = 0
+	_page_time = 0.0
+	_turn_t = 1.0
+	_turn_dir = 1
+	_card.visible = false
+	render()
+
+
+func _begin_closing() -> void:
+	_phase = &"closing"
+	_book_t = 1.0
+	if _reduce_motion:
+		_begin_farewell()
+		return
+	render()
+
+
+func _begin_farewell() -> void:
+	_phase = &"farewell"
+	_book_t = 0.0
+	_dialogue_index = 0
+	render()
+
+
+func _begin_exit() -> void:
+	_phase = &"exit"
+	_exit_t = 0.0
+	if _reduce_motion:
+		_finish()
+		return
 	render()
 
 
@@ -345,31 +441,46 @@ func _turn(direction: int) -> void:
 # --- Frame ------------------------------------------------------------------
 
 
-## Draws the current frame: either Pip arriving at the desk, or the letter itself.
+## Draws the current frame: the desk stage, the dialogue box, or the rising letter.
 func render() -> void:
-	var reading := _phase == &"letter"
-	_set_letter_visible(reading)
+	var letter_visible := _phase in [&"opening", &"letter", &"closing"]
+	_set_letter_visible(letter_visible)
+	var prelude_visible := _phase != &"letter"
 	if _prelude_stage != null:
-		_prelude_stage.visible = not reading
+		_prelude_stage.visible = prelude_visible
 	if _card != null:
-		_card.visible = not reading
+		_card.visible = prelude_visible and (_phase == &"arrive" or _phase == &"dialogue")
 	if _prelude_hint != null:
-		_prelude_hint.visible = not reading
-	if reading:
+		_prelude_hint.visible = _phase == &"arrive"
+	_render_dialogue()
+	if letter_visible:
 		_render_photo()
 		_render_captions()
 		_render_hint()
-	else:
+	if _hint != null:
+		_hint.visible = _phase == &"letter"
+	if _phase != &"letter":
 		_render_prelude()
+	if _letter_layer != null:
+		_letter_layer.position = Vector2(0.0, _letter_offset())
 	if _tabs != null:
 		_tabs.queue_redraw()
 	for drawer: CanvasItem in _drawers:
 		drawer.queue_redraw()
 	if _veil != null:
-		if reading:
-			_veil.modulate.a = clampf(1.0 - _letter_fade / LETTER_FADE_S, 0.0, 1.0)
-		else:
+		if _phase == &"arrive":
 			_veil.modulate.a = clampf(1.0 - _prelude_t / PRELUDE_FADE_IN_S, 0.0, 1.0)
+		else:
+			_veil.modulate.a = 0.0
+
+
+## The sheet starts below the frame and slides to its resting place (and back on close).
+func _letter_offset() -> float:
+	if _phase == &"letter":
+		return 0.0
+	if _phase == &"opening" or _phase == &"closing":
+		return (1.0 - _ease_out(_book_t)) * 720.0
+	return 720.0
 
 
 ## Shows or hides everything that belongs to the letter (the prelude nodes are the ones
@@ -382,34 +493,27 @@ func _set_letter_visible(value: bool) -> void:
 			node.visible = value
 
 
-## Pip walks in, picks the folded note up and steps aside. All of it is a pure function of
-## `_prelude_t`, so a skipped arrival lands on the same pixels as a watched one.
+## Pip walks in, waits at the desk and, once the letter is closed, walks off. The exit is
+## not reachable from `arrive` or `letter`: the character does not move until the read is
+## over (D071).
 func _render_prelude() -> void:
 	if _pip == null:
 		return
-	var facing_left := _prelude_t < PRELUDE_EXIT_S
-	var walk := clampf(_prelude_t / PRELUDE_RUN_END_S, 0.0, 1.0)
-	var x := PIP_ENTRY_X
+	var x := PIP_STOP_X
 	var alpha := 1.0
-	if _prelude_t < PRELUDE_RUN_END_S:
+	var face_left := true
+	var anim: StringName = &"idle_side"
+	if _phase == &"arrive":
+		var walk := clampf(_prelude_t / PRELUDE_RUN_END_S, 0.0, 1.0)
 		x = lerpf(PIP_ENTRY_X, PIP_STOP_X, _ease_out(walk))
-	elif _prelude_t < PRELUDE_GRAB_S:
-		x = PIP_STOP_X
-	elif _prelude_t < PRELUDE_EXIT_S:
-		x = PIP_STOP_X
-		alpha = 1.0
-	else:
-		x = lerpf(PIP_STOP_X, PIP_EXIT_X, _ease_out((_prelude_t - PRELUDE_EXIT_S) / 0.4))
-		alpha = clampf(1.0 - (_prelude_t - PRELUDE_EXIT_S) / 0.5, 0.0, 1.0)
+		anim = &"run_side"
+	elif _phase == &"exit":
+		x = lerpf(PIP_STOP_X, PIP_LEAVE_X, clampf(_exit_t / EXIT_S, 0.0, 1.0))
+		anim = &"run_side"
 	_pip.position = Vector2(roundf(x), PIP_FEET_Y)
-	_pip.flip_h = facing_left
+	_pip.flip_h = face_left
 	_pip.modulate.a = alpha
-	if _prelude_t < PRELUDE_RUN_END_S:
-		_play_if(&"run_side")
-	elif _prelude_t < PRELUDE_EXIT_S:
-		_play_if(&"throw_side")
-	else:
-		_play_if(&"idle_side")
+	_play_if(anim)
 	if _prelude_hint != null:
 		_prelude_hint.modulate.a = 0.75 + 0.25 * absf(sin(_time * 2.0 * PI / 2.0))
 
@@ -475,6 +579,23 @@ func _render_hint() -> void:
 		_hint.modulate.a = 0.45
 
 
+## One dialogue box at a time: the arrival's five lines, then Pip's single farewell line.
+func _render_dialogue() -> void:
+	if _dialogue_layer == null:
+		return
+	var open := _phase == &"dialogue" or _phase == &"farewell"
+	_dialogue_layer.visible = open
+	if not open:
+		return
+	if _phase == &"farewell":
+		_dialogue_text.text = TIMELINE.farewell_line()
+	else:
+		_dialogue_text.text = TIMELINE.dialogue_line(_dialogue_index)
+	_dialogue_name.text = DIALOGUE_SPEAKER
+	_dialogue_hint.text = DIALOGUE_HINT
+	_dialogue_hint.modulate.a = 0.65 + 0.35 * absf(sin(_time * 2.0 * PI / 1.6))
+
+
 func _ease_out(value: float) -> float:
 	return 1.0 - pow(1.0 - clampf(value, 0.0, 1.0), 3.0)
 
@@ -530,29 +651,70 @@ func _build_desk() -> void:
 	if _pip != null:
 		_pip.name = "Pip"
 
-	var glove := Control.new()
-	glove.name = "PreludeGlove"
-	glove.set_anchors_preset(Control.PRESET_FULL_RECT)
-	glove.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glove.z_index = 3
-	glove.draw.connect(_draw_prelude_glove.bind(glove))
-	add_child(glove)
-	_drawers.append(glove)
-
 	_prelude_hint = _add_label(
 		PRELUDE_HINT, "PreludeHint", Vector2(96.0, 690.0), UITheme.FONT_SMALL, Palette.METAL_1
 	)
 	_prelude_hint.z_index = 4
 
 
+## The arrival dialogue: one box per line, advanced by the player. It sits above the desk
+## but below the veil, so the letter can rise over it without a second overlay.
+func _build_dialogue() -> void:
+	_dialogue_layer = Control.new()
+	_dialogue_layer.name = "Dialogue"
+	_dialogue_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dialogue_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialogue_layer.z_index = 20
+	_dialogue_layer.visible = false
+	add_child(_dialogue_layer)
+
+	var panel := UITheme.panel(DIALOGUE_RECT, true)
+	panel.name = "Box"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialogue_layer.add_child(panel)
+
+	var accent := ColorRect.new()
+	accent.name = "SpeakerTick"
+	accent.color = Palette.FUNK_CYAN
+	accent.position = DIALOGUE_RECT.position + Vector2(0.0, 18.0)
+	accent.size = Vector2(4.0, 38.0)
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialogue_layer.add_child(accent)
+
+	_dialogue_name = UITheme.label(DIALOGUE_SPEAKER, UITheme.FONT_LABEL, Palette.FUNK_CYAN, true)
+	_dialogue_name.name = "Speaker"
+	_dialogue_name.position = DIALOGUE_RECT.position + Vector2(24.0, 16.0)
+	_dialogue_layer.add_child(_dialogue_name)
+
+	_dialogue_text = UITheme.label("", UITheme.FONT_BODY, Palette.METAL_4)
+	_dialogue_text.name = "Text"
+	_dialogue_text.position = DIALOGUE_RECT.position + Vector2(24.0, 38.0)
+	_dialogue_text.size = Vector2(DIALOGUE_RECT.size.x - 48.0, 76.0)
+	_dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialogue_layer.add_child(_dialogue_text)
+
+	_dialogue_hint = UITheme.label(DIALOGUE_HINT, UITheme.FONT_SMALL, Palette.METAL_1)
+	_dialogue_hint.name = "ContinueHint"
+	_dialogue_hint.position = (DIALOGUE_RECT.position + DIALOGUE_RECT.size - Vector2(196.0, 26.0))
+	_dialogue_hint.size = Vector2(172.0, 18.0)
+	_dialogue_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_dialogue_layer.add_child(_dialogue_hint)
+
+
 func _build_letter() -> void:
+	_letter_layer = Control.new()
+	_letter_layer.name = "LetterLayer"
+	_letter_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letter_layer.z_index = 5
+	add_child(_letter_layer)
+
 	var shadow := ColorRect.new()
 	shadow.name = "LetterShadow"
 	shadow.color = Color(Palette.SPACE_VOID, 0.85)
 	shadow.position = LETTER.position + Vector2(8.0, 8.0)
 	shadow.size = LETTER.size
 	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shadow)
+	_letter_layer.add_child(shadow)
 	_build_letter_body()
 
 
@@ -567,10 +729,12 @@ func _build_letter_body() -> void:
 	_paper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_paper.z_index = 0
-	add_child(_paper)
+	_letter_layer.add_child(_paper)
 
-	_add_label(LETTERHEAD, "Letterhead", Vector2(TEXT_X, 92.0), UITheme.FONT_SMALL, Palette.METAL_1)
-	_add_label(
+	_add_letter_label(
+		LETTERHEAD, "Letterhead", Vector2(TEXT_X, 92.0), UITheme.FONT_SMALL, Palette.METAL_1
+	)
+	_add_letter_label(
 		LETTERHEAD_SUB, "LetterheadSub", Vector2(TEXT_X, 112.0), UITheme.FONT_MICRO, Palette.METAL_1
 	)
 
@@ -581,7 +745,7 @@ func _build_letter_body() -> void:
 	rule.size = Vector2(952.0, 2.0)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule.z_index = 3
-	add_child(rule)
+	_letter_layer.add_child(rule)
 
 	var stamp := Control.new()
 	stamp.name = "Stamp"
@@ -589,18 +753,20 @@ func _build_letter_body() -> void:
 	stamp.size = Vector2(112.0, 56.0)
 	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stamp.z_index = 3
-	add_child(stamp)
+	_letter_layer.add_child(stamp)
 	stamp.draw.connect(_draw_stamp.bind(stamp))
 	_drawers.append(stamp)
 
-	_kicker = _add_label("", "Kicker", Vector2(TEXT_X, PAGE_Y), UITheme.FONT_SMALL, Palette.METAL_1)
-	_headline = _add_label(
+	_kicker = _add_letter_label(
+		"", "Kicker", Vector2(TEXT_X, PAGE_Y), UITheme.FONT_SMALL, Palette.METAL_1
+	)
+	_headline = _add_letter_label(
 		"", "Headline", Vector2(TEXT_X, HEADLINE_Y), UITheme.FONT_H2, Palette.SPACE_HAZE, true
 	)
 	_headline.size = Vector2(TEXT_W, 28.0)
 
 	for index in range(TIMELINE.MAX_BODY_LINES):
-		var line := _add_label(
+		var line := _add_letter_label(
 			"",
 			"Line%d" % index,
 			Vector2(TEXT_X, BODY_Y + float(index) * LINE_STEP),
@@ -610,7 +776,7 @@ func _build_letter_body() -> void:
 		line.size = Vector2(TEXT_W, LINE_STEP)
 		_lines.append(line)
 
-	_signature = _add_label(
+	_signature = _add_letter_label(
 		SIGNATURE, "Signature", Vector2(TEXT_X, SIGN_Y), UITheme.FONT_H2, Palette.FUNK_TEAL, true
 	)
 	_signature.visible = false
@@ -624,11 +790,13 @@ func _build_letter_body() -> void:
 	tear.size = Vector2(952.0, 4.0)
 	tear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tear.z_index = 3
-	add_child(tear)
+	_letter_layer.add_child(tear)
 	tear.draw.connect(_draw_tear.bind(tear))
 	_drawers.append(tear)
 
-	_hint = _add_label(HINT_FORWARD, "SkipHint", HINT_POS, UITheme.FONT_SMALL, Palette.METAL_1)
+	_hint = _add_letter_label(
+		HINT_FORWARD, "SkipHint", HINT_POS, UITheme.FONT_SMALL, Palette.METAL_1
+	)
 
 	_veil = ColorRect.new()
 	_veil.name = "Veil"
@@ -638,6 +806,18 @@ func _build_letter_body() -> void:
 	_veil.modulate.a = 1.0
 	_veil.z_index = 40
 	add_child(_veil)
+
+
+func _add_letter_label(
+	text: String, node_name: String, at: Vector2, size: int, ink: Color, bold: bool = false
+) -> Label:
+	var node := UITheme.label(text, size, ink, bold)
+	node.name = node_name
+	node.position = at
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.z_index = 3
+	_letter_layer.add_child(node)
+	return node
 
 
 func _add_label(
@@ -660,7 +840,7 @@ func _build_photo_frame() -> void:
 	frame.position = PHOTO_RECT.position
 	frame.size = PHOTO_RECT.size
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(frame)
+	_letter_layer.add_child(frame)
 
 	# The pin: a strip of CHC tape across the top edge of the photograph.
 	var tape := ColorRect.new()
@@ -670,7 +850,7 @@ func _build_photo_frame() -> void:
 	tape.size = Vector2(60.0, 10.0)
 	tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tape.z_index = 3
-	add_child(tape)
+	_letter_layer.add_child(tape)
 
 
 ## Eight page tabs down the right edge of the sheet: the physical page counter.
@@ -681,7 +861,7 @@ func _build_tabs() -> void:
 	_tabs.size = Vector2(12.0, TABS_STEP * float(TIMELINE.page_count()))
 	_tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tabs.z_index = 3
-	add_child(_tabs)
+	_letter_layer.add_child(_tabs)
 	_tabs.draw.connect(_draw_tabs.bind(_tabs))
 	_drawers.append(_tabs)
 
@@ -711,7 +891,7 @@ func _build_photo() -> void:
 	_photo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_photo.z_index = 2
-	add_child(_photo)
+	_letter_layer.add_child(_photo)
 
 	_stage = Node2D.new()
 	_stage.name = "Stage"
@@ -1156,55 +1336,28 @@ func _draw_desk(node: Control) -> void:
 		node.draw_colored_polygon(_ellipse(DESK_AT + Vector2(0.0, -46.0), rx, ry), ink)
 
 
-## The folded note, before it becomes a letter: it lifts and fades while Pip takes it.
+## The folded note on the desk. It stays there for the whole dialogue; the letter itself
+## rises from the bottom of the frame, so the note never has to lift.
 func _draw_card(node: Control) -> void:
-	var grab := clampf(
-		(_prelude_t - PRELUDE_RUN_END_S) / maxf(PRELUDE_GRAB_S - PRELUDE_RUN_END_S, 0.001), 0.0, 1.0
-	)
-	var lift := CARD_LIFT * _ease_out(grab)
-	var alpha := 1.0 - clampf((_prelude_t - PRELUDE_GRAB_S) / 0.4, 0.0, 1.0)
-	if alpha <= 0.0:
-		return
-	# Contact shadow stays on the desk: the gap between it and the sheet is the lift.
-	node.draw_rect(Rect2(Vector2(8.0, 10.0), node.size), Color(Palette.SPACE_VOID, 0.55 * alpha))
-	var body := Rect2(Vector2(0.0, -lift), node.size)
-	node.draw_rect(body, Color(Palette.METAL_4, alpha))
+	node.draw_rect(Rect2(Vector2(8.0, 10.0), node.size), Color(Palette.SPACE_VOID, 0.55))
+	var body := Rect2(Vector2.ZERO, node.size)
+	node.draw_rect(body, Palette.METAL_4)
 	node.draw_rect(
-		Rect2(body.position + Vector2(1.0, 1.0), body.size),
-		Color(Palette.SPACE_VOID, 0.55 * alpha),
-		false,
-		2.0
+		Rect2(body.position + Vector2(1.0, 1.0), body.size), Palette.SPACE_VOID, false, 2.0
 	)
 	# The fold, and the CHC tick in the corner: it is letterhead already.
 	node.draw_rect(
 		Rect2(body.position + Vector2(node.size.x * 0.5, 0.0), Vector2(2.0, node.size.y)),
-		Color(Palette.METAL_3, alpha)
+		Palette.METAL_3
 	)
 	node.draw_rect(
-		Rect2(body.position + Vector2(10.0, 10.0), Vector2(2.0, 12.0)),
-		Color(Palette.FUNK_TEAL, alpha)
+		Rect2(body.position + Vector2(10.0, 10.0), Vector2(2.0, 12.0)), Palette.FUNK_TEAL
 	)
 	for row in range(3):
 		var line := Rect2(
 			body.position + Vector2(18.0, 28.0 + float(row) * 12.0), Vector2(28.0, 2.0)
 		)
-		node.draw_rect(line, Color(Palette.METAL_2, alpha))
-
-
-## The glove reaching for the note: a cyan ring that pulses while Pip grabs it.
-func _draw_prelude_glove(node: Control) -> void:
-	var start := PRELUDE_RUN_END_S - 0.1
-	if _prelude_t < start or _prelude_t > PRELUDE_GRAB_S + 0.3:
-		return
-	var grow := clampf((_prelude_t - start) / 0.5, 0.0, 1.0)
-	var radius := lerpf(24.0, 62.0, _ease_out(grow))
-	var alpha := clampf(1.0 - (_prelude_t - PRELUDE_GRAB_S) / 0.3, 0.2, 1.0)
-	var center := CARD_AT + Vector2(0.0, -6.0)
-	node.draw_arc(center, radius, 0.0, TAU, 48, Color(Palette.FUNK_CYAN, 0.75 * alpha), 2.0)
-	for index in range(8):
-		var angle := TAU * float(index) / 8.0 + _prelude_t * 2.0
-		var at := center + Vector2(cos(angle), sin(angle)) * (radius + 10.0)
-		node.draw_rect(Rect2(at, Vector2(3.0, 3.0)), Color(Palette.FUNK_CYAN, 0.6 * alpha))
+		node.draw_rect(line, Palette.METAL_2)
 
 
 ## A flat ellipse as a polygon (no gradients, no shaders).
@@ -1279,13 +1432,39 @@ static func paper_texture() -> Texture2D:
 # --- Dev harness ------------------------------------------------------------
 
 
-## `--cinematic-page=N` opens the letter on page N, fully typed, for `tools/screenshot.gd`.
+## Dev harness: `--cinematic-prelude=`, `--cinematic-dialogue=N`, `--cinematic-page=N`
+## `--cinematic-opening=t` and `--cinematic-farewell` reproduce an exact frame for the
+## screenshot harness.
 func _seek_from_cli() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--cinematic-prelude="):
 			_phase = &"arrive"
 			_prelude_t = maxf(float(argument.trim_prefix("--cinematic-prelude=")), 0.0)
 			_time = _prelude_t
+			set_process(false)
+			render()
+			continue
+		if argument.begins_with("--cinematic-dialogue="):
+			_begin_dialogue()
+			_dialogue_index = clampi(
+				int(argument.trim_prefix("--cinematic-dialogue=")) - 1,
+				0,
+				TIMELINE.dialogue_count() - 1
+			)
+			set_process(false)
+			render()
+			continue
+		if argument.begins_with("--cinematic-opening="):
+			_phase = &"opening"
+			_book_t = clampf(float(argument.trim_prefix("--cinematic-opening=")), 0.0, 1.0)
+			_page = 0
+			_page_time = 0.0
+			_card.visible = false
+			set_process(false)
+			render()
+			continue
+		if argument == "--cinematic-farewell":
+			_begin_farewell()
 			set_process(false)
 			render()
 			continue

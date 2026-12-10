@@ -2,6 +2,7 @@ extends GutTest
 ## App-level screen flow: title → shift → end → restart/menu, with no dead ends.
 
 const MAIN_SCENE := preload("res://scenes/main/Main.tscn")
+const IntroScript := preload("res://scripts/ui/IntroCinematic.gd")
 
 
 func before_each() -> void:
@@ -100,7 +101,7 @@ func test_the_title_history_row_replays_the_intro() -> void:
 	assert_eq(String(app.get("current_screen")), "intro", "HISTORIA replays the cinematic")
 
 
-func test_closing_the_last_page_hands_over_to_the_title() -> void:
+func test_closing_the_last_page_and_leaving_hands_over_to_the_title() -> void:
 	Settings.intro_seen = false
 	var app := MAIN_SCENE.instantiate()
 	add_child_autofree(app)
@@ -110,6 +111,9 @@ func test_closing_the_last_page_hands_over_to_the_title() -> void:
 	intro.call("seek_page", CinematicTimeline.page_count() - 1)
 	intro.call("advance", 1.0)
 	intro.call("forward")
+	intro.call("advance", IntroScript.LETTER_CLOSE_S + 0.1)
+	intro.call("forward")
+	intro.call("advance", IntroScript.EXIT_S + 0.1)
 	await wait_frames(4)
 	assert_eq(String(app.get("current_screen")), "title", "the last page closes the letter")
 	assert_true(Settings.intro_seen, "reading the letter to the end marks it seen")
