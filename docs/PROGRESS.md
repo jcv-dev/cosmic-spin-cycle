@@ -302,3 +302,16 @@ Updated after every milestone/workstream. Times are local (America/Bogota).
 - Gates: `gdlint` clean, `gdformat` clean, full suite **830 tests / 14 698 asserts, all
   green**. Captures: `docs/media/feedback_grade.png` (PERFECTO popup, −10 delta, danger band)
   and `docs/media/feedback_danger.png` (critical stability + NETO trend).
+
+## 2026-12-09 — Intro on every launch with a visible skip (D076)
+
+- **Boot rule**: every launch instantiates `IntroCinematic`, even with `Settings.intro_seen`
+  true; the flag is now only a record ("watched at least once"). Returning to the title in the
+  same process does not replay it; HISTORIA still does.
+- **Visible skip**: the desk and dialogue hints now read `ESPACIO CONTINUAR · ESC SALTAR`, so
+  the real skip key is on screen while Space keeps advancing. ESC still respects the 0.6 s
+  `SKIP_GRACE_S`; the page hints are unchanged.
+- **Test seam**: `@export var play_boot_intro := true` on `App`; title/shift/end tests set it
+  false before `add_child`, so the production default is not weakened.
+- Gates: `gdlint`/`gdformat` clean; `test_app_flow` 11/11; full suite **834 tests / 14 717
+  asserts, all green**.

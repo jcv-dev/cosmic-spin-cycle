@@ -1017,3 +1017,40 @@ el diagnóstico y el plan P0/P1; esta entrada registra cómo se implementó y qu
   duración y las formas del popup en `DiegeticLayer.GRADE_*`; el delta/trend en
   `HUD.STABILITY_DELTA_*`. Los tests `test_feedback_bus`, `test_washer_state_feedback`,
   `test_game_state`, `test_hud_layout` y `test_shredder` fijan el contrato.
+
+## D076 — La intro se reproduce en cada arranque y el salto se ve
+
+2026-12-09 · Petición del propietario: la cinemática debe abrir el juego **cada vez**, con una
+opción de saltar visible. Hasta ahora `App._should_play_intro()` devolvía `false` en cuanto
+`Settings.intro_seen` era verdadero, así que la carta solo interrumpía el primer arranque; y
+la pista del escritorio decía `ESPACIO SALTAR LA INTRO` aunque ESPACIO pasa al diálogo, no
+salta. Esta entrada sustituye la regla de D066.
+
+- **Regla nueva**: cada arranque entra en `intro` aunque `intro_seen` sea `true`.
+  `intro_seen` sigue existiendo como registro («se vio al menos una vez») y
+  `mark_intro_seen()` no cambia: `finished` y `skipped` lo escriben. La decisión vive en
+  `App._should_play_intro()`, que ya no lee `Settings.intro_seen`.
+- **Solo el arranque**: `_should_play_intro()` se consulta únicamente en `_ready`. Volver al
+  título (`show_title`, `quit_to_menu`, fin de turno) no lo vuelve a consultar, así que la
+  intro no se repite dentro del mismo proceso; HISTORIA la reproduce a propósito. Las rutas de
+  QA/captura (`--qa=`, `--out=`, `--autostart=shift|tutorial`) siguen sin intro y
+  `--autostart=intro` sigue entrando directo.
+- **Salto visible**: `PRELUDE_HINT` y `DIALOGUE_HINT` pasan a
+  `ESPACIO CONTINUAR · ESC SALTAR` (el ancho de la caja de diálogo se ajustó para que quepa
+  alineado a la derecha). ESPACIO sigue avanzando; ESC cierra la carta desde el primer
+  segundo, con la gracia de 0.6 s (`SKIP_GRACE_S`) que ya evitaba que la pulsación de apertura
+  saltara la intro. Las pistas de las páginas no cambian.
+- **Costura de test**: `@export var play_boot_intro := true` en `App`. Los tests de flujo
+  instancian `Main.tscn`, ponen `play_boot_intro = false` antes de `add_child` y arrancan en
+  título sin tocar el default de producción ni depender de `OS.has_feature("headless")`. Un
+  fallo al cargar `IntroCinematic.tscn` sigue cayendo al título.
+- **Tests**: `test_every_boot_plays_the_intro_even_when_it_was_seen` fija la regla nueva;
+  `test_the_intro_hands_over_to_the_title_and_is_remembered` y
+  `test_escape_skips_the_intro_from_the_desk_phase` el salto y la bandera;
+  `test_returning_to_the_title_does_not_replay_the_intro` la no repetición;
+  `test_the_intro_hints_name_the_real_skip_key` la copia visible. El resto de
+  `test_app_flow` usa la costura.
+- **Cómo revertirlo**: devolver `_should_play_intro()` a `if Settings.intro_seen: return false`
+  y las dos constantes de pista a su copia anterior; la costura puede quedarse (`false`
+  reproduce el comportamiento viejo). Nada de la carta, sus páginas ni el resto del flujo
+  cambia.

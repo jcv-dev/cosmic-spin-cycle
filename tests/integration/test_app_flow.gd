@@ -1,5 +1,9 @@
 extends GutTest
 ## App-level screen flow: title → shift → end → restart/menu, with no dead ends.
+##
+## The intro plays on every launch (D076), so tests about the title/shift disable it through
+## the `play_boot_intro` seam before the node enters the tree. The intro's own tests keep the
+## production default.
 
 const MAIN_SCENE := preload("res://scenes/main/Main.tscn")
 const IntroScript := preload("res://scripts/ui/IntroCinematic.gd")
@@ -9,7 +13,7 @@ func before_each() -> void:
 	Settings.tutorial_completed = true
 	Settings.tutorial_skipped = false
 	Settings.first_run_done = true
-	# These tests are about the flow after the intro; the intro has its own pair below.
+	# The flag is only a record now; it must not keep the intro off the boot.
 	Settings.intro_seen = true
 
 
@@ -20,9 +24,16 @@ func after_each() -> void:
 	BeatConductor.set_stream(null, 0.0)
 
 
-func test_boot_lands_on_the_title() -> void:
+## Boots the real Main scene with the intro disabled unless the test is about the intro.
+func _boot(play_intro: bool = false) -> Node:
 	var app := MAIN_SCENE.instantiate()
+	app.set("play_boot_intro", play_intro)
 	add_child_autofree(app)
+	return app
+
+
+func test_boot_lands_on_the_title() -> void:
+	var app := _boot()
 	await wait_frames(2)
 	assert_eq(String(app.get("current_screen")), "title")
 	assert_not_null(app.get_node_or_null("UI"))
@@ -30,8 +41,7 @@ func test_boot_lands_on_the_title() -> void:
 
 
 func test_start_shift_builds_a_level_and_pauses() -> void:
-	var app := MAIN_SCENE.instantiate()
-	add_child_autofree(app)
+	var app := _boot()
 	await app.call("start_shift", false)
 	assert_eq(String(app.get("current_screen")), "shift")
 	assert_not_null(app.get("level"), "a level exists after starting a shift")
@@ -46,8 +56,7 @@ func test_start_shift_builds_a_level_and_pauses() -> void:
 
 
 func test_end_screen_has_no_dead_end() -> void:
-	var app := MAIN_SCENE.instantiate()
-	add_child_autofree(app)
+	var app := _boot()
 	await app.call("start_shift", false)
 	var level := app.get("level") as Node
 	assert_not_null(level)
@@ -66,20 +75,29 @@ func test_end_screen_has_no_dead_end() -> void:
 
 func test_first_launch_plays_the_intro_before_the_title() -> void:
 	Settings.intro_seen = false
-	var app := MAIN_SCENE.instantiate()
-	add_child_autofree(app)
+	var app := _boot(true)
 	await wait_frames(2)
-	assert_eq(
-		String(app.get("current_screen")), "intro", "the lore plays once, on the first launch"
-	)
+	assert_eq(String(app.get("current_screen")), "intro", "the letter opens the first launch too")
 	assert_false(Settings.intro_seen, "the flag is only set when the reel ends")
 	assert_not_null(app.get_node_or_null("UI/IntroCinematic"), "the cinematic is on screen")
 
 
+func test_every_boot_plays_the_intro_even_when_it_was_seen() -> void:
+	Settings.intro_seen = true
+	var app := _boot(true)
+	await wait_frames(2)
+	assert_eq(
+		String(app.get("current_screen")),
+		"intro",
+		"intro_seen is a record, not a boot gate: every launch opens with the letter"
+	)
+	assert_not_null(app.get_node_or_null("UI/IntroCinematic"), "the cinematic is on screen")
+	assert_true(Settings.intro_seen, "booting does not clear the record")
+
+
 func test_the_intro_hands_over_to_the_title_and_is_remembered() -> void:
 	Settings.intro_seen = false
-	var app := MAIN_SCENE.instantiate()
-	add_child_autofree(app)
+	var app := _boot(true)
 	await wait_frames(2)
 	var intro := app.get_node_or_null("UI/IntroCinematic")
 	assert_not_null(intro, "the cinematic must be running")
@@ -87,12 +105,28 @@ func test_the_intro_hands_over_to_the_title_and_is_remembered() -> void:
 	await wait_frames(4)
 	assert_eq(String(app.get("current_screen")), "title", "skipping lands on the title")
 	assert_true(Settings.intro_seen, "a skipped intro is still a seen intro")
-	Settings.intro_seen = true
+
+
+func test_returning_to_the_title_does_not_replay_the_intro() -> void:
+	var app := _boot(true)
+	await wait_frames(2)
+	var intro := app.get_node_or_null("UI/IntroCinematic")
+	assert_not_null(intro, "the boot starts on the letter")
+	intro.call("skip")
+	await wait_frames(4)
+	assert_eq(String(app.get("current_screen")), "title")
+	# Coming back to the title is not a launch: the boot gate must not fire again.
+	app.call("show_title", true)
+	await wait_frames(4)
+	assert_eq(String(app.get("current_screen")), "title")
+	assert_null(
+		app.get_node_or_null("UI/IntroCinematic"),
+		"only a new process launch replays the intro; HISTORIA is the explicit replay"
+	)
 
 
 func test_the_title_history_row_replays_the_intro() -> void:
-	var app := MAIN_SCENE.instantiate()
-	add_child_autofree(app)
+	var app := _boot()
 	await wait_frames(2)
 	var title := app.get_node_or_null("UI/TitleScreen")
 	assert_not_null(title, "the title must be up")
@@ -102,9 +136,7 @@ func test_the_title_history_row_replays_the_intro() -> void:
 
 
 func test_closing_the_last_page_and_leaving_hands_over_to_the_title() -> void:
-	Settings.intro_seen = false
-	var app := MAIN_SCENE.instantiate()
-	add_child_autofree(app)
+	var app := _boot(true)
 	await wait_frames(2)
 	var intro := app.get_node_or_null("UI/IntroCinematic")
 	assert_not_null(intro, "the letter must be running")
@@ -117,4 +149,40 @@ func test_closing_the_last_page_and_leaving_hands_over_to_the_title() -> void:
 	await wait_frames(4)
 	assert_eq(String(app.get("current_screen")), "title", "the last page closes the letter")
 	assert_true(Settings.intro_seen, "reading the letter to the end marks it seen")
-	Settings.intro_seen = true
+
+
+func test_the_intro_hints_name_the_real_skip_key() -> void:
+	assert_string_contains(
+		String(IntroScript.PRELUDE_HINT), "ESC", "the desk hint names the real skip key"
+	)
+	assert_string_contains(String(IntroScript.PRELUDE_HINT), "ESPACIO CONTINUAR")
+	assert_string_contains(
+		String(IntroScript.DIALOGUE_HINT), "ESC", "the dialogue hint names the real skip key"
+	)
+	assert_string_contains(String(IntroScript.DIALOGUE_HINT), "ESPACIO CONTINUAR")
+	var app := _boot(true)
+	await wait_frames(2)
+	var prelude_hint := app.get_node_or_null("UI/IntroCinematic/PreludeHint") as Label
+	assert_not_null(prelude_hint, "the desk hint is visible while Pip arrives")
+	assert_string_contains(prelude_hint.text, "ESC")
+	var intro := app.get_node_or_null("UI/IntroCinematic")
+	intro.call("advance", IntroScript.PRELUDE_RUN_END_S + 0.01)
+	var dialogue_hint := app.get_node_or_null("UI/IntroCinematic/Dialogue/ContinueHint") as Label
+	assert_not_null(dialogue_hint, "the dialogue hint is visible while Pip talks")
+	assert_string_contains(dialogue_hint.text, "ESC")
+
+
+func test_escape_skips_the_intro_from_the_desk_phase() -> void:
+	var app := _boot(true)
+	await wait_frames(2)
+	var intro := app.get_node_or_null("UI/IntroCinematic")
+	assert_not_null(intro)
+	intro.call("advance", IntroScript.SKIP_GRACE_S + 0.1)
+	assert_eq(String(intro.call("phase")), "arrive", "ESC must work before the letter opens")
+	var event := InputEventAction.new()
+	event.action = &"ui_cancel"
+	event.pressed = true
+	intro.call("_unhandled_input", event)
+	await wait_frames(4)
+	assert_eq(String(app.get("current_screen")), "title", "ESC at the desk returns to the title")
+	assert_true(Settings.intro_seen, "the skip is recorded")

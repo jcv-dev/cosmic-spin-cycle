@@ -15,7 +15,7 @@ hover.
 
 | Screen | Scene | Script | Size | Focus order | Signals |
 |---|---|---|---|---|---|
-| Intro | `scenes/ui/IntroCinematic.tscn` | `scripts/ui/IntroCinematic.gd` (+ `scripts/logic/CinematicTimeline.gd`) | full rect, letterboxed 1280×720 | ESPACIO/ENTER/→ advance the dialogue and pages; ← goes back a page; ESC skips after 0.6 s | `finished`, `skipped` |
+| Intro | `scenes/ui/IntroCinematic.tscn` | `scripts/ui/IntroCinematic.gd` (+ `scripts/logic/CinematicTimeline.gd`) | full rect, letterboxed 1280×720 | ESPACIO/ENTER/→ advance the dialogue and pages; ← goes back a page; ESC skips (0.6 s grace) and the on-screen hint names it | `finished`, `skipped` |
 | Title | `scenes/ui/TitleScreen.tscn` | `scripts/ui/TitleScreen.gd` | full rect | INICIAR TURNO (28 px) → TUTORIAL (20) → HISTORIA (20) → CALIBRACIÓN DE AUDIO (16) → RÉCORDS (16) → OPCIONES (16) → SALIR (16) | `start_requested`, `tutorial_requested`, `history_requested`, `options_requested`, `calibration_requested`, `records_requested`, `quit_requested` |
 | First run | `scenes/ui/FirstRunPrompt.tscn` | `scripts/ui/FirstRunPrompt.gd` | full rect + 640×280 plaque | HACER EL TUTORIAL (default) → EMPEZAR EL TURNO | `tutorial_selected`, `skip_selected`, `closed` |
 | Pause | `scenes/ui/PauseOverlay.tscn` | `scripts/ui/PauseOverlay.gd` | full rect + 560×470 plaque | REANUDAR → REINICIAR → OPCIONES → MENÚ | `resume_requested`, `restart_requested`, `options_requested`, `menu_requested` |
@@ -101,11 +101,14 @@ flow fills `Settings`: the standalone harness boots autoloads late, and a screen
 An ad-hoc probe (dev-only, not committed) instanced `res://scenes/main/Main.tscn` headlessly
 and confirmed the integration contract end to end:
 
-- first launch → `current_screen == &"intro"` (`IntroCinematic`), then `finished`/`skipped` →
-  `current_screen == &"title"` with `Settings.intro_seen` set; `history_requested` on the
-  title replays it;
-- boot with the intro already seen → `current_screen == &"title"`, `TitleScreen` instanced,
-  focus on `StartButton`;
+- every launch → `current_screen == &"intro"` (`IntroCinematic`), even when
+  `Settings.intro_seen` is already true; `finished`/`skipped` →
+  `current_screen == &"title"` and the flag is recorded; `history_requested` on the title
+  replays it;
+- returning to the title later in the same process stays on `&"title"`: the intro only runs
+  from the boot gate, a new launch, or HISTORIA;
+- boot with the intro disabled (`App.play_boot_intro = false`, or a `--qa=`/`--out=` run) →
+  `current_screen == &"title"`, `TitleScreen` instanced, focus on `StartButton`;
 - `_on_title_start()` on a fresh install → `FirstRunPrompt`, focus on `TutorialButton`,
   `tutorial_selected` → `current_screen == &"tutorial"`;
 - `start_shift(false)` → `pause_game()` → `PauseOverlay`, focus on `ResumeButton`,
@@ -143,6 +146,14 @@ and confirmed the integration contract end to end:
 
 ## Intro: Vesta's letter (`M9`, D066 → D068)
 
+The letter plays on **every launch** (D076), not only the first: `Settings.intro_seen` records
+that it has been watched but no longer gates the boot. It is skippable with `ESC` from the
+first second (0.6 s grace so the press that opened it does not skip it), and the desk hint and
+the dialogue box both read `ESPACIO CONTINUAR · ESC SALTAR`; on the pages the hint stays
+`ESPACIO PASAR PÁGINA · ← VOLVER · ESC SALTAR`. Returning to the title in the same process
+does not replay it; HISTORIA is the explicit replay. Tests that are about the title/shift set
+`App.play_boot_intro = false` before `add_child`.
+
 It opens with a **1.7 s arrival** (D069/D071): the `env_desk` sprite with the folded note on
 its top face and Pip running in from the right. When he reaches the desk, five dialogue boxes
 appear one at a time (Space/Enter/→/click advances; `ESC` skips the intro). The last line,
@@ -168,6 +179,7 @@ signed by Vesta on the last one. **The player turns the pages**; nothing has a p
 
 | Rule | Where it lives | Test |
 |---|---|---|
+| Every launch opens on the letter and ESC skips it; the hint names the key | `App._should_play_intro`, `PRELUDE_HINT`, `DIALOGUE_HINT` | `test_every_boot_plays_the_intro_even_when_it_was_seen`, `test_the_intro_hints_name_the_real_skip_key`, `test_escape_skips_the_intro_from_the_desk_phase` |
 | Pages never advance on their own | `IntroCinematic.advance` | `test_pages_never_advance_on_their_own` |
 | The letter opens with Pip's arrival, not with the pages | `PRELUDE_RUN_END_S`, `_render_prelude` | `test_the_letter_opens_with_pips_arrival`, `test_the_arrival_is_a_pure_function_of_its_clock` |
 | One dialogue box per press, then the sheet rises from the bottom | `CinematicTimeline.DIALOGUE`, `_advance_dialogue`, `LETTER_RISE_S` | `test_the_dialogue_advances_one_box_per_press_and_the_book_rises` |

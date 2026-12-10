@@ -24,6 +24,10 @@ const SCORE_RULES := "res://scripts/logic/ScoreRules.gd"
 const MUSIC_MANIFEST := "res://assets/audio/music.json"
 const MUSIC_DIR := "res://assets/audio/music/"
 
+## The intro plays on every launch. Tests that are about the title/shift set this false before
+## `add_child`, so they never have to wait through the letter; production keeps the default.
+@export var play_boot_intro := true
+
 var level: Node = null
 var is_paused := false
 var current_screen: StringName = &""
@@ -85,8 +89,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- Public flow ------------------------------------------------------------
 
 
-## The intro cinematic: the lore once, on the first launch, or any time from HISTORIA.
-## Playing it is skippable from the first second; either ending lands on the title.
+## The intro cinematic: every boot, or any time from HISTORIA. Skippable from the first
+## second; either ending lands on the title.
 func show_intro() -> void:
 	if _busy:
 		return
@@ -113,9 +117,11 @@ func _on_intro_closed() -> void:
 	show_title(false)
 
 
-## The intro only ever interrupts the first launch, and never a QA or screenshot run.
+## The intro plays on every launch, but never in a QA or screenshot run. `intro_seen` is only
+## a record of having watched it; it no longer decides whether the boot plays the letter.
+## Called once from `_ready`, so returning to the title in the same process does not replay it.
 func _should_play_intro() -> bool:
-	if Settings.intro_seen:
+	if not play_boot_intro:
 		return false
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--qa=") or argument.begins_with("--out="):

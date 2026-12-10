@@ -102,8 +102,8 @@ const PRELUDE_RUN_END_S := 1.70
 const LETTER_RISE_S := 0.65
 const LETTER_CLOSE_S := 0.50
 const EXIT_S := 1.80
-const PRELUDE_HINT := "ESPACIO SALTAR LA INTRO"
-const DIALOGUE_HINT := "ESPACIO CONTINUAR"
+const PRELUDE_HINT := "ESPACIO CONTINUAR · ESC SALTAR"
+const DIALOGUE_HINT := "ESPACIO CONTINUAR · ESC SALTAR"
 const DIALOGUE_SPEAKER := "PIP"
 const DIALOGUE_RECT := Rect2(210.0, 546.0, 860.0, 148.0)
 ## Pip's walk-in, in screen px. He comes from off-frame right and stops at the desk.
@@ -695,8 +695,8 @@ func _build_dialogue() -> void:
 
 	_dialogue_hint = UITheme.label(DIALOGUE_HINT, UITheme.FONT_SMALL, Palette.METAL_1)
 	_dialogue_hint.name = "ContinueHint"
-	_dialogue_hint.position = (DIALOGUE_RECT.position + DIALOGUE_RECT.size - Vector2(196.0, 26.0))
-	_dialogue_hint.size = Vector2(172.0, 18.0)
+	_dialogue_hint.position = (DIALOGUE_RECT.position + DIALOGUE_RECT.size - Vector2(300.0, 26.0))
+	_dialogue_hint.size = Vector2(276.0, 18.0)
 	_dialogue_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_dialogue_layer.add_child(_dialogue_hint)
 

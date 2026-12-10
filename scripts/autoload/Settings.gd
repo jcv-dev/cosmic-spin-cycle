@@ -21,7 +21,8 @@ var difficulty := Config.DIFFICULTY_DEFAULT
 var tutorial_completed := false
 var tutorial_skipped := false
 var first_run_done := false
-## The intro cinematic plays once, on the first launch, then never interrupts again.
+## The intro has been watched at least once (finished or skipped). A record, not a boot gate:
+## the letter plays on every launch and this flag only remembers that it has been seen.
 var intro_seen := false
 var best_score := 0
 var best_rank := ""
