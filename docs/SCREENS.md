@@ -20,6 +20,7 @@ hover.
 | First run | `scenes/ui/FirstRunPrompt.tscn` | `scripts/ui/FirstRunPrompt.gd` | full rect + 640×280 plaque | HACER EL TUTORIAL (default) → EMPEZAR EL TURNO | `tutorial_selected`, `skip_selected`, `closed` |
 | Pause | `scenes/ui/PauseOverlay.tscn` | `scripts/ui/PauseOverlay.gd` | full rect + 560×470 plaque | REANUDAR → REINICIAR → OPCIONES → MENÚ | `resume_requested`, `restart_requested`, `options_requested`, `menu_requested` |
 | Options | `scenes/ui/OptionsScreen.tscn` | `scripts/ui/OptionsScreen.gd` | full rect + 780×540 plaque | MAESTRO → MÚSICA → EFECTOS → CALIBRAR AUDIO → PANTALLA COMPLETA → REDUCIR MOVIMIENTO → ESCALA DEL HUD → VIBRACIÓN → RESTABLECER → VOLVER | `closed`, `calibration_requested` |
+| Outro | `scenes/ui/OutroCinematic.tscn` | `scripts/ui/OutroCinematic.gd` (+ `scripts/logic/OutroTimeline.gd`) | full rect 1280×720 | ESC / ESPACIO / ENTER skip after a 0.8 s grace; the hint names both keys in the bottom-right | `finished`, `skipped` |
 | End | `scenes/ui/EndScreen.tscn` | `scripts/ui/EndScreen.gd` | full rect + 720×560 plaque | REPETIR (default) → MENÚ → NUEVA SEMILLA | `retry_requested`, `new_seed_requested`, `menu_requested` |
 
 Every screen exposes `focus_first()`; `App` calls it after instancing. Options also exposes
@@ -114,7 +115,11 @@ and confirmed the integration contract end to end:
 - `start_shift(false)` → `pause_game()` → `PauseOverlay`, focus on `ResumeButton`,
   `options_requested` → `OptionsScreen` over the paused tree, `closed` → `resume_game()`
   returns to `&"shift"`;
-- `_show_end(result)` → `EndScreen` with the given rank/seed and focus on `RetryButton`.
+- `_on_shift_finished(result)` → `OutroCinematic` (`current_screen == &"outro"`); either
+  terminal signal frees the acta and then `_show_end(last_result)` → `EndScreen` with the
+  given rank/seed and focus on `RetryButton`; the level stays loaded under both;
+- `--qa=end` still bypasses the acta (`_qa_direct_end`) so the existing end-screen capture
+  keeps working; `--qa=outro_win` / `outro_loss` open an acta alone.
 
 ## Notes and deviations
 
@@ -143,6 +148,50 @@ and confirmed the integration contract end to end:
   sprites (no `Diorama.tscn` exists yet); it instances only the machinery on the right half
   of the room so nothing is cut in half by the menu plate. When `Diorama.tscn` lands, that
   node should replace `TitleScreen._build_props()`.
+
+## Shift end: the acta then the ledger (`M9`, D077)
+
+A shift never jumps from the room to the end screen. `App._on_shift_finished()` computes the
+rank and the record, then shows `OutroCinematic`; `finished`/`skipped` free the acta and only
+then `_show_end()` builds the existing `EndScreen`. The level is not unloaded: the acta covers
+the room, exactly as the end screen already did. A missing scene or a scene without `setup()`
+falls back to the direct `EndScreen`, and `--qa=end` keeps that direct route for the capture
+tooling. `--qa=outro_win` / `--qa=outro_loss` open one acta without playing a shift.
+
+Both outcomes run **12 s**, skippable from the first second (0.8 s grace so the press that
+ended the shift cannot also skip the document). The hint `ESC SALTAR · ESPACIO SALTAR` appears
+after the grace in the bottom-right. The scene is a function of one clock (`advance` / `seek`),
+uses only shipped sprites, never rotates pixel art, and reads no RNG; `seek(t)` reproduces any
+frame for the screenshot harness.
+
+| Outcome | Act I (0–3.5 s) | Act II (3.5–6.5 s) | The acta (6.5–12 s) |
+|---|---|---|---|
+| Victory | room at 06:00, four idle drums, chute beacon lit, clock/stability plaque | chute opens, three clean worlds rise and dissolve, `fx_burst_perfect` | `ACTA DE CIERRE` / `TURNO CERRADO`, six lines, `CONFORME` stamp, `OPERARIO 07 · PEDIDO {seed}` |
+| Defeat | orange flash and explosion tail, colder room, one `broken` washer, west-wall crack and smoke, clock frozen, stability 0 | drums settle one beat apart, belts stop, wall lamp out, chute closed | `ACTA DE SINIESTRO` / `DESGARRO UNIVERSAL`, six lines, `NO CONFORME` stamp in hazard orange |
+
+The acta sheet is the intro's generated paper at the same `(120,64)` / `1040×592`; the text
+column is wider because there is no pinned photograph. The stamp sits at the lower right,
+clear of the six lines. `Settings.reduce_motion` removes the camera drift, paper nudge, smoke
+and particles but keeps the sheet, every text line, the stamp and the vignette.
+
+| Rule | Where it lives | Test |
+|---|---|---|
+| Both outcomes close a shift through the acta before `EndScreen` | `App._show_outro`, `_on_outro_closed` | `test_end_screen_has_no_dead_end`, `test_a_defeat_shift_always_stops_at_the_acta_before_the_end_screen`, `test_a_victory_shift_shows_the_conforme_acta` |
+| The real failure time survives the handoff | `MainLevel._on_shift_ended` → `result.shift_time` → `OutroTimeline.close_clock` | `test_the_emitted_result_carries_the_shift_time`, `test_shift_time_survives_the_app_handoff_and_reaches_the_defeat_acta` |
+| The acta is a pure function of one clock | `OutroTimeline` reveal curve, `OutroCinematic.advance/seek` | `test_advance_and_seek_reproduce_the_same_frame`, `test_seek_is_idempotent_and_never_finishes` |
+| Skip needs the grace and fires once | `SKIP_GRACE_S`, `OutroCinematic.skip` | `test_skip_before_the_grace_does_nothing`, `test_skip_after_the_grace_emits_skipped_exactly_once`, `test_escape_space_and_enter_all_skip_after_the_grace` |
+| Copy stays inside LORE §10 and the §9.4 checklist | `OutroTimeline.acta_lines` | `test_the_copy_passes_the_banned_tic_checklist`, `test_every_line_fits_the_48_character_budget` |
+
+Review stills (1280×720, rendered from the scene with the real room):
+
+```bash
+godot --path . -s tools/screenshot.gd --resolution 1280x720 --audio-driver Dummy \
+  --display-driver wayland --rendering-method gl_compatibility -- \
+  --scene=res://scenes/ui/OutroCinematic.tscn --out=res://docs/media/outro_victory_room.png \
+  --frames=4 --outro=victory --outro-time=2.0
+# acta: --outro=victory --outro-time=9.5 → outro_victory_acta.png
+# defeat: --outro=defeat --outro-time=2.0 / 9.5 → outro_defeat_dark.png / outro_defeat_acta.png
+```
 
 ## Intro: Vesta's letter (`M9`, D066 → D068)
 

@@ -315,3 +315,28 @@ Updated after every milestone/workstream. Times are local (America/Bogota).
   false before `add_child`, so the production default is not weakened.
 - Gates: `gdlint`/`gdformat` clean; `test_app_flow` 11/11; full suite **834 tests / 14 717
   asserts, all green**.
+
+## 2026-12-09 — Victory and defeat acta cinematics (D077)
+
+- **Two end-of-shift closers, 12 s each**, before the existing `EndScreen`: `ACTA DE CIERRE`
+  (`TURNO CERRADO`, `CONFORME`) and `ACTA DE SINIESTRO` (`DESGARRO UNIVERSAL`, `NO CONFORME`).
+  Victory: room at 06:00, idle drums, chute opens, three clean worlds rise and dissolve,
+  paper and six lines. Defeat: orange flash and explosion tail, broken washer, west-wall crack
+  and smoke, drums settle one beat apart, lamp out, frozen clock, paper and six lines.
+- **Architecture**: `OutroTimeline` is pure (outcome, copy, clock, reveal curve, number
+  formatting, no RNG, no `Settings`); `OutroCinematic` is a function of `_t` with
+  `advance`/`seek`/`skip`, no `Timer`, and the intro's generated paper at `(120,64)`,
+  `1040×592`. Only shipped sprites; local SFX players at modest volume; no `FeedbackBus`.
+- **Flow**: `App._on_shift_finished` → `_show_outro` → `finished`/`skipped` →
+  `_on_outro_closed` frees the acta → `_show_end(last_result)`. The level stays loaded under
+  both. `--qa=end` keeps the direct route; `--qa=outro_win|outro_loss` open an acta alone.
+- **Clock**: `MainLevel._on_shift_ended` adds `shift_time` to the emitted result (existing
+  keys untouched). The defeat acta prints the real failure time through
+  `Config.clock_string()` (`05:47` in the capture); victory is fixed at `06:00`.
+- **Skip**: ESC/SPACE/ENTER after `SKIP_GRACE_S = 0.8`; the hint names both keys in the
+  bottom-right. `Settings.reduce_motion` removes drift, paper nudge, smoke and particles but
+  keeps the paper, every line, the stamp and the vignette.
+- Gates: `gdlint`/`gdformat` clean; full suite **868 tests / 14 943 asserts, all green**
+  (834 before; +16 timeline, +13 scene, +4 app flow, +1 main level = 868).
+- Captures: `docs/media/outro_victory_room.png`, `outro_victory_acta.png`,
+  `outro_defeat_dark.png`, `outro_defeat_acta.png`.

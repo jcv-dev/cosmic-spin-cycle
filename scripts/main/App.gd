@@ -13,6 +13,7 @@ signal screen_changed(screen: StringName)
 
 const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
 const INTRO_SCENE := "res://scenes/ui/IntroCinematic.tscn"
+const OUTRO_SCENE := "res://scenes/ui/OutroCinematic.tscn"
 const FIRST_RUN_SCENE := "res://scenes/ui/FirstRunPrompt.tscn"
 const PAUSE_SCENE := "res://scenes/ui/PauseOverlay.tscn"
 const END_SCENE := "res://scenes/ui/EndScreen.tscn"
@@ -43,6 +44,10 @@ var _prompt: Control = null
 var _ambient: AudioStreamPlayer
 var _fade_tween: Tween
 var _busy := false
+## Two guards for the acta handoff: the scene signals once, and `--qa=end` keeps the
+## direct EndScreen route the capture tooling already uses.
+var _outro_done := false
+var _qa_direct_end := false
 
 
 func _ready() -> void:
@@ -170,6 +175,7 @@ func start_shift(with_tutorial: bool = false) -> void:
 	_stop_ambient()
 	_clear_screens()
 	await _unload_level()
+	_qa_direct_end = false
 	run_seed = Settings.db_seed
 	GameState.reset(run_seed)
 	run_seed = GameState.seed_value
@@ -285,6 +291,42 @@ func _on_shift_finished(result: Dictionary) -> void:
 	var record := Leaderboard.submit(last_result, Settings.difficulty)
 	last_result["record_position"] = int(record.get("position", -1))
 	last_result["record_difficulty"] = Settings.difficulty
+	if _qa_direct_end:
+		_show_end(last_result)
+	else:
+		_show_outro(last_result)
+
+
+## The acta closes every shift, win or lose, before the end screen. Missing scene or
+## missing `setup` degrades to the old direct route instead of trapping the player.
+func _show_outro(result: Dictionary) -> void:
+	_outro_done = false
+	var outro := _instance(OUTRO_SCENE)
+	if outro == null or not outro.has_method("setup"):
+		if outro != null:
+			outro.queue_free()
+		_show_end(result)
+		return
+	outro.call("setup", result)
+	_screen = outro
+	_ui.add_child(outro)
+	_connect_screen(outro, {"finished": _on_outro_closed, "skipped": _on_outro_closed})
+	_screen_name(&"outro")
+
+
+## `finished` and `skipped` both land here; the scene only emits a terminal signal once,
+## and this guard makes a double connection harmless. The outro is freed before the end
+## screen is shown, so no stale acta sits over the ledger.
+func _on_outro_closed() -> void:
+	if _outro_done:
+		return
+	_outro_done = true
+	var closing := _screen
+	_screen = null
+	if closing != null and is_instance_valid(closing):
+		_ui.remove_child(closing)
+		closing.queue_free()
+	current_screen = &""
 	_show_end(last_result)
 
 
@@ -636,7 +678,12 @@ func _qa_after(delay: float, mode: String) -> void:
 		"pause":
 			pause_game()
 		"end":
+			_qa_direct_end = true
 			GameState.add_stability(-500.0, "qa")
+		"outro_win":
+			_show_qa_outro(true)
+		"outro_loss":
+			_show_qa_outro(false)
 		"firstrun":
 			Settings.tutorial_completed = false
 			Settings.tutorial_skipped = false
@@ -649,6 +696,23 @@ func _qa_after(delay: float, mode: String) -> void:
 			show_intro()
 		_:
 			pass
+
+
+## Dev-only: a capture can open one acta without playing a shift.
+func _show_qa_outro(victory: bool) -> void:
+	_clear_screens()
+	last_result = {
+		"victory": victory,
+		"reason": "shift_complete" if victory else "stability",
+		"score": 18450 if victory else 9200,
+		"accuracy": 0.93 if victory else 0.71,
+		"miss": 5 if victory else 19,
+		"delivered": 41 if victory else 23,
+		"stability": 72.0 if victory else 0.0,
+		"shift_time": 480.0 if victory else 463.0,
+		"seed": 7001,
+	}
+	_show_outro(last_result)
 
 
 func _boot_screen() -> StringName:

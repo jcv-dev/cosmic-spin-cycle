@@ -7,6 +7,7 @@ extends GutTest
 
 const MAIN_SCENE := preload("res://scenes/main/Main.tscn")
 const IntroScript := preload("res://scripts/ui/IntroCinematic.gd")
+const OutroTimeline := preload("res://scripts/logic/OutroTimeline.gd")
 
 
 func before_each() -> void:
@@ -62,15 +63,78 @@ func test_end_screen_has_no_dead_end() -> void:
 	assert_not_null(level)
 	GameState.add_stability(-500.0, "test")
 	await wait_frames(2)
+	assert_eq(String(app.get("current_screen")), "outro", "the acta closes the shift first")
+	var outro := app.get_node_or_null("UI/OutroCinematic")
+	assert_not_null(outro, "the acta is on screen")
+	outro.call("advance", OutroTimeline.SKIP_GRACE_S + 0.1)
+	outro.call("skip")
+	await wait_frames(2)
 	assert_eq(String(app.get("current_screen")), "end")
 	var end_screen := app.get_node_or_null("UI/EndFallback")
 	if end_screen == null:
 		end_screen = app.get_node_or_null("UI/EndScreen")
 	assert_not_null(end_screen, "the end screen is shown")
+	assert_null(app.get_node_or_null("UI/OutroCinematic"), "the acta is released before the ledger")
 	app.call("quit_to_menu")
 	await wait_frames(12)
 	assert_eq(String(app.get("current_screen")), "title")
 	assert_null(app.get("level"), "the level is released when returning to the title")
+
+
+func test_a_defeat_shift_always_stops_at_the_acta_before_the_end_screen() -> void:
+	var app := _boot()
+	await app.call("start_shift", false)
+	GameState.add_stability(-500.0, "test")
+	await wait_frames(2)
+	assert_eq(String(app.get("current_screen")), "outro")
+	assert_not_null(app.get("level"), "the room is not unloaded; the acta covers it")
+	var outro := app.get_node_or_null("UI/OutroCinematic")
+	assert_eq(String(outro.call("outcome")), "defeat")
+	assert_false(bool(outro.call("is_done")), "the acta started on its own clock")
+
+
+func test_a_victory_shift_shows_the_conforme_acta() -> void:
+	var app := _boot()
+	await app.call("start_shift", false)
+	var level := app.get("level") as Node
+	level.call("set_shift_time", 480.0)
+	level.call("_finish", true, "shift_complete")
+	await wait_frames(2)
+	assert_eq(String(app.get("current_screen")), "outro")
+	var outro := app.get_node_or_null("UI/OutroCinematic")
+	assert_eq(String(outro.call("outcome")), "victory")
+	outro.call("seek", 9.5)
+	assert_eq((outro.get_node("Acta/DocTitle") as Label).text, "ACTA DE CIERRE")
+
+
+func test_shift_time_survives_the_app_handoff_and_reaches_the_defeat_acta() -> void:
+	var app := _boot()
+	await app.call("start_shift", false)
+	var level := app.get("level") as Node
+	level.call("set_shift_time", 463.0)
+	GameState.add_stability(-500.0, "test")
+	await wait_frames(2)
+	var result: Dictionary = app.get("last_result")
+	assert_almost_eq(float(result.get("shift_time", -1.0)), 463.0, 0.01)
+	var outro := app.get_node_or_null("UI/OutroCinematic")
+	outro.call("seek", 9.5)
+	assert_eq((outro.get_node("Plaque/Clock") as Label).text, "05:47")
+
+
+func test_the_outro_handoff_fires_once_even_if_the_signal_repeats() -> void:
+	var app := _boot()
+	await app.call("start_shift", false)
+	GameState.add_stability(-500.0, "test")
+	await wait_frames(2)
+	app.call("_on_outro_closed")
+	app.call("_on_outro_closed")
+	await wait_frames(2)
+	assert_eq(String(app.get("current_screen")), "end")
+	var ends := 0
+	for child in (app.get_node("UI") as CanvasLayer).get_children():
+		if String(child.name).begins_with("End"):
+			ends += 1
+	assert_eq(ends, 1, "one shift produces one end screen")
 
 
 func test_first_launch_plays_the_intro_before_the_title() -> void:

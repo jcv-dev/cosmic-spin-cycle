@@ -315,7 +315,9 @@ las palabras; el código las consume.
 | Llegada de Pip (5 cajas, paso manual) y despedida | `CinematicTimeline.DIALOGUE` / `FAREWELL` + `IntroCinematic` | `tests/unit/test_cinematic_timeline.gd`, `tests/unit/test_intro_cinematic.gd` |
 | Carta de Vesta (8 páginas, paso manual) | `scripts/logic/CinematicTimeline.gd` (`SHOTS`) + `scripts/ui/IntroCinematic.gd` | `tests/unit/test_cinematic_timeline.gd`, `tests/unit/test_intro_cinematic.gd` |
 | Fila HISTORIA del título | `scripts/ui/TitleScreen.gd` → `App.show_intro` | `tests/integration/test_app_flow.gd` |
-| Captions de fase, actas del final, libro de turnos | **pendientes**, cada una es su tarea | — |
+| Acta de cierre (victoria) | `OutroTimeline.acta_lines(OUTCOME_VICTORY)` + `OutroCinematic` | `tests/unit/test_outro_timeline.gd`, `tests/unit/test_outro_cinematic.gd` |
+| Acta de siniestro (derrota) | `OutroTimeline.acta_lines(OUTCOME_DEFEAT)` + `OutroCinematic` | `tests/unit/test_outro_timeline.gd`, `tests/unit/test_outro_cinematic.gd` |
+| Captions de fase y libro de turnos | **pendientes**, cada una es su tarea | — |
 
 Los textos de la carta siguen §10: mayúsculas, frases cortas, la escala cósmica como logística,
 y una sola firma — Vesta, al cerrar la última página. Los huecos de §13 no se rellenan en pantalla:

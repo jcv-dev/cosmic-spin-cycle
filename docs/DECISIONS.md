@@ -1054,3 +1054,68 @@ salta. Esta entrada sustituye la regla de D066.
   y las dos constantes de pista a su copia anterior; la costura puede quedarse (`false`
   reproduce el comportamiento viejo). Nada de la carta, sus páginas ni el resto del flujo
   cambia.
+
+## D077 — Las dos actas de fin de turno: victoria y derrota
+
+2026-12-09 · El propietario pidió que el turno no saltara del local a la pantalla de
+resultados: faltaba el documento que la sucursal archiva al cerrar. La intro ya era la
+regulación de Vesta; esta entrada añade **la segunda mitad del mismo documento**, un acta por
+resultado, con el mismo papel, el mismo membrete y la misma voz. No es una mecánica nueva ni
+lore nuevo: usa cifras que `GameState`/`MainLevel` ya emiten y nombres que ya están en
+`docs/LORE.md` §8/§10 y en la regulación de D073.
+
+- **Flujo**: `App._on_shift_finished()` calcula rango y récord como siempre y, en vez de
+  `_show_end()`, llama a `_show_outro(result)`. El acta emite `finished` o `skipped`; ambos
+  entran en `_on_outro_closed()`, que **libera el nodo del acta**, limpia `_screen` y recién
+  entonces llama a `_show_end(last_result)`. El nivel no se descarga: el acta lo cubre, igual
+  que ya hacía la pantalla final. `_outro_done` evita un doble disparo. Si falta la escena o
+  `setup()`, el flujo cae a la pantalla final directa.
+- **Duración y acts**: 12 s por resultado. Acto I 0–3.5 s (sala), acto II 3.5–6.5 s
+  (consecuencia), acta 6.5–12 s (papel, seis líneas, sello, fundido desde 11.4 s). El sobre
+  se levanta 0.65 s y las líneas aparecen una por una (0.36 s); el sello cae a 9.35 s, con dos
+  segundos de silencio antes del fundido.
+- **Reloj**: la victoria cierra siempre a las `06:00` (LORE §8). La derrota imprime la hora
+  real del fallo: `MainLevel._on_shift_ended()` añade `shift_time` al `result` que ya emite
+  (sin reescribir `GameState.end_shift` ni tocar las claves existentes), y
+  `OutroTimeline.close_clock()` la pasa por `Config.clock_string()`. Un `shift_time` de 463 s
+  imprime `05:47`.
+- **Copia exacta** (`OutroTimeline.acta_lines`, seis líneas, ≤ 48 caracteres):
+  - Victoria — `ACTA DE CIERRE` / `TURNO CERRADO`:
+    `CIERRE A LAS 06:00.` · `SE ENTREGARON {delivered} MUNDOS LIMPIOS AL DUCTO.` ·
+    `PRECISIÓN {accuracy}%. FALLOS {miss}.` · `ESTABILIDAD REGISTRADA: {stability}%.` ·
+    `NO SE DECLARA DESGARRO.` · `EL PRÓXIMO TURNO ES A LAS 00:00.` Sello `CONFORME`.
+  - Derrota — `ACTA DE SINIESTRO` / `DESGARRO UNIVERSAL`:
+    `CIERRE A LAS {HH:MM}.` · `ESTABILIDAD REGISTRADA: 0%.` ·
+    `SE DECLARA DESGARRO UNIVERSAL.` · `NO PROCEDE PRÓRROGA.` ·
+    `LA CARGA NO ENTREGADA SE DESGARRA.` · `NO ES ACCIDENTE. ES LA LEY.` Sello
+    `NO CONFORME` en naranja de peligro.
+  - Pie: `OPERARIO 07 · PEDIDO {seed}`, solo si `seed > 0`. El acta habla en tercera
+    persona y se dirige al operario, nunca al jugador; perder es un acta, no una humillación
+    (LORE §10). Los números se recortan a 0–999 / 0–100% para que una partida patológica no
+    rompa el ancho de la columna.
+- **Salto**: desde el primer segundo, con `SKIP_GRACE_S = 0.8` para que la pulsación que
+  terminó el turno no salte el documento que abrió. Después de la gracia, `ESC`, `ESPACIO` y
+  `ENTER` saltan. La pista `ESC SALTAR · ESPACIO SALTAR` aparece abajo a la derecha solo
+  pasada la gracia. El input vive en `_unhandled_input`; la escena no pausa el árbol.
+- **Arquitectura**: `scripts/logic/OutroTimeline.gd` es puro (sin nodo, sin RNG, sin leer
+  `Settings`): outcome, duraciones, curva de revelado, copia, reloj y formato de números.
+  `scripts/ui/OutroCinematic.gd` es la imagen y es **función de un solo reloj**: `advance`,
+  `seek(t)`, `skip()`, `is_done()`; cada frame se calcula desde `_t`, y `seek` reproduce
+  cualquier frame para `tools/screenshot.gd` (`--outro=victory|defeat`, `--outro-time=T`).
+  La sala se arma con `data/layout.json` y los sprites ya enviados; no hay arte ni audio
+  nuevos. Los SFX son `AudioStreamPlayer` locales (`throw_whoosh`, `ui_click`, `washer_done`,
+  `delivery_chime`, `washer_explode`, `turbulent_alarm`), con `ResourceLoader.exists` y
+  volúmenes bajos. **No se llama a `FeedbackBus`**: la ventana de acto de 10 s de la
+  explosión que cerró el turno suprimiría el sello.
+- **Accesibilidad**: `Settings.reduce_motion` quita deriva de cámara, empujón del papel, humo
+  y partículas; conserva papel, membrete, seis líneas, sello, placa y viñeta.
+- **Tests**: `test_outro_timeline` (outcome, duraciones, gracia, seis líneas, sustituciones,
+  `06:00` vs `shift_time`, checklist §9.4, ancho de línea, sin RNG) y `test_outro_cinematic`
+  (instancia con ambos resultados, `advance`/`seek` puros, acta fuera del acto I, salto antes
+  y después de la gracia, `finished`/`skipped` una vez, reduce-motion, sin `Timer`/RNG).
+  `test_app_flow` fija el traspaso `outro → end`, el `shift_time` y el disparo único;
+  `test_main_level` fija que el `result` emitido lleva `shift_time`.
+- **Cómo cambiarlo**: la copia y los tiempos en `OutroTimeline`; el layout del papel y el
+  sello en `OutroCinematic` (`LETTER`, `STAMP_RECT`); el traspaso en `App._show_outro` /
+  `_on_outro_closed`; el `--qa=end` directo en `_qa_direct_end`. Nada de esto toca balance,
+  puntaje, controles, spawns, HUD ni la intro.

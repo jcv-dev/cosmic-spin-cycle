@@ -944,6 +944,10 @@ func _finish(victory: bool, reason: String) -> void:
 
 func _on_shift_ended(result: Dictionary) -> void:
 	_ended = true
+	# The acta prints the real failure time. Add the key here instead of rewriting
+	# `GameState.end_shift`, so every existing result key and consumer stays untouched.
+	if not result.has("shift_time"):
+		result["shift_time"] = shift_time
 	BeatConductor.stop()
 	if _spawner != null and _spawner.has_method("stop"):
 		_spawner.call("stop")

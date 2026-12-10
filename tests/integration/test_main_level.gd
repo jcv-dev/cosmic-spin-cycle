@@ -156,3 +156,16 @@ func test_phase_change_reaches_every_washer() -> void:
 		if washer.has_method("get_phase"):
 			assert_eq(int(washer.call("get_phase")), 1, "washers follow the shift phase")
 	BeatConductor.stop()
+
+
+func test_the_emitted_result_carries_the_shift_time() -> void:
+	var level := _spawn_level()
+	var results: Array = []
+	level.shift_finished.connect(func(result: Dictionary) -> void: results.append(result))
+	level.set_shift_time(463.0)
+	GameState.add_stability(-500.0, "test")
+	assert_eq(results.size(), 1)
+	assert_true(results[0].has("shift_time"), "the acta needs the real failure time")
+	assert_almost_eq(float(results[0]["shift_time"]), 463.0, 0.01)
+	assert_eq(String(results[0].get("reason", "")), "test", "the existing keys are untouched")
+	BeatConductor.stop()
