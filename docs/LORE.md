@@ -312,6 +312,7 @@ las palabras; el código las consume.
 
 | Superficie | Dónde vive | Test |
 |---|---|---|
+| Llegada de Pip (5 cajas, paso manual) y despedida | `CinematicTimeline.DIALOGUE` / `FAREWELL` + `IntroCinematic` | `tests/unit/test_cinematic_timeline.gd`, `tests/unit/test_intro_cinematic.gd` |
 | Carta de Vesta (8 páginas, paso manual) | `scripts/logic/CinematicTimeline.gd` (`SHOTS`) + `scripts/ui/IntroCinematic.gd` | `tests/unit/test_cinematic_timeline.gd`, `tests/unit/test_intro_cinematic.gd` |
 | Fila HISTORIA del título | `scripts/ui/TitleScreen.gd` → `App.show_intro` | `tests/integration/test_app_flow.gd` |
 | Captions de fase, actas del final, libro de turnos | **pendientes**, cada una es su tarea | — |

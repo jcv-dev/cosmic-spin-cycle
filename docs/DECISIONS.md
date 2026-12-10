@@ -853,3 +853,118 @@ aire». La nota del preludio flotaba porque debajo solo había una elipse de luz
   Open Design **no es una fuente de sprites** (es un espacio de diseño: HTML, boards,
   crítica); el sprite correcto tenía que salir del pipeline determinista del repo, como
   manda AGENTS §B7.3.
+
+## D071 — La llegada tiene diálogo, la carta sube desde abajo y Pip no se mueve hasta leerla
+
+2026-12-09 · Petición del propietario sobre D069/D070: «haz una caja de diálogo cuando llega al
+libro, antes de recogerlo», «que el libro venga desde abajo», «el personaje no debe moverse
+hasta que el libro esté leído» y, al cerrarlo, «Pues tocará ir» antes de salir de pantalla.
+
+- **Estados explícitos**: `arrive → dialogue → opening → letter → closing → farewell → exit`.
+  Nada avanza solo salvo la llegada y la subida/bajada del papel; el diálogo y las páginas los
+  pasa el jugador. `forward()` hace una cosa por estado y `advance()` solo mueve los relojes de
+  `arrive`, `opening`, `closing` y `exit`.
+- **Diálogo antes de recoger nada**: `CinematicTimeline.DIALOGUE` guarda las cinco cajas y
+  `IntroCinematic._build_dialogue()` dibuja una sola caja con placa `PIP`, texto a 18 px y
+  «ESPACIO CONTINUAR». ESPACIO/ENTER/→/clic pasan una caja; la quinta (`Leamos...`) abre la
+  carta. ESC salta la intro completa, como el resto de la pantalla.
+- **Texto corregido, no copiado a ciegas**: «Ya he 648 hojas de vida» → «Ya he enviado 648
+  hojas de vida»; «cúando» → «cuándo»; la interrogación/exclamación mezclada se separa en dos
+  preguntas. El resto del chiste (648, `&%=$%`, La Hegemonía, Abelardus) se conserva.
+- **El libro sube desde el fondo**: toda la carta vive ahora en `LetterLayer` (papel, tinta,
+  foto, pestañas, sombra, hint) y `_book_t` mueve la capa de `y=720` a `y=0` en 0,65 s. Al
+  cerrar la última página se invierte en 0,50 s; no hay fundido a negro que tape la subida.
+- **Pip quieto**: `_render_prelude()` solo mueve a Pip en `arrive` y en `exit`. En `dialogue`,
+  `opening`, `closing` y `farewell` su x es `PIP_STOP_X`; la salida (`PIP_LEAVE_X = -180`) no
+  se alcanza hasta que el jugador pasa la caja «Pues tocará ir.». Un test compara la x antes y
+  después del cierre.
+- **Caja de despedida**: tras `closing` aparece la misma caja con `TIMELINE.FAREWELL`; el
+  siguiente ESPACIO pone `exit`, Pip corre fuera y solo entonces se emite `finished`.
+- **Reduce-motion**: conserva el diálogo (es texto, no adorno) pero salta subida, bajada y
+  salida; `seek_page()` sigue siendo el atajo de QA.
+- **Arnés**: `--cinematic-dialogue=N`, `--cinematic-opening=t` y `--cinematic-farewell`
+  reproducen cajas y tránsitos exactos además de `--cinematic-prelude` / `--cinematic-page`.
+- **Tamaño**: `IntroCinematic.gd` pasa a ~1 480 líneas; `max-file-lines` sube a 1 550 con la
+  razón escrita. Si vuelve a crecer, toca mover constructores de página a `LetterScenes.gd`.
+- **Cambiar esto**: `DIALOGUE_RECT`, `LETTER_RISE_S`, `LETTER_CLOSE_S`, `EXIT_S`, `PIP_LEAVE_X`
+  en `IntroCinematic.gd`; las frases en `CinematicTimeline.DIALOGUE` / `FAREWELL`.
+
+## D072 — La carta suena a empresa que te está haciendo un favor por obligarte
+
+> D073 reescribe esta copia por completo (propaganda imperial). Esta entrada queda como
+> registro del proceso, no como el texto vigente.
+
+2026-12-09 · Revisión del propietario sobre el texto de la carta: «que no parezca escrito por
+una IA» y «que se sienta que te están forzando al trabajo con alegría, como si fuera un honor».
+
+- **Diagnóstico**: la versión anterior era correcta pero genérica — tres líneas de tamaño
+  parecido, paralelismos limpios, abstracciones («el tejido lo cobra», «canta en si bemol») y
+  remates que explicaban el chiste. Eso es justo el patrón que las guías de escritura
+  identifican como señal de IA: énfasis abstracto, estructuras «no solo… sino también», regla
+  de tres y conclusiones que subrayan su propia importancia
+  ([Wikipedia:Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing),
+  [Vrid: 27 red flags](https://vrid.ai/blog/signs-of-ai-writing)).
+- **Qué se hizo**: sustituir adjetivos por datos concretos (648 hojas, tres cintas, cuatro
+  tambores, tres toneladas, cláusula 4.2, auditoría), mezclar frases largas y de cuatro
+  palabras, usar registro administrativo y «usted», y dejar que la obligación se diga sola:
+  «USTED FUE SELECCIONADO», «ES UN PUESTO DE HONOR», «ACERTAR ES OBLIGATORIO», «GRACIAS POR SU
+  ENTUSIASMO», «LA 4.1 SE PERDIÓ EN UNA AUDITORÍA».
+- **Lo que se eliminó**: «no solo… sino también», «sumérjase», «testimonio», «en constante
+  evolución», «es más que», «descubra», «un viaje», «en el mundo de». Un test
+  (`test_the_letter_copy_avoids_the_usual_ai_tic_list`) falla si vuelven.
+- **También se arregló el test de ancho**: medía el titular con la fuente normal mientras la
+  escena lo dibuja en negrita; por eso la página 4 («CADA TAMBOR ES UN AGUJERO NEGRO.») pasaba
+  el test y se cortaba bajo la foto. Ahora mide `UITheme.font_bold()` y el titular nuevo
+  («UN AGUJERO NEGRO DE BOLSILLO.») entra completo.
+- **Tono**: la carta no pide permiso. La empresa llama «oportunidad» a la obligación, felicita
+  a Pip por haber sido elegido y firma con «VESTA. YA ME FUI.». El jugador entiende que acepta
+  porque no tiene plata, no porque sea un honor.
+- **Cambiar esto**: `CinematicTimeline.SHOTS`; el test de tics y el de ancho fallan si el texto
+  vuelve al registro genérico o se sale de la columna.
+
+## D073 — La carta es un reglamento imperial, no una lista de eslóganes
+
+2026-12-09 · Tercera revisión del propietario: «sigue pareciendo de IA; reescríbelo desde
+cero y documenta cómo se hace que un texto suene natural». Tenía razón otra vez: cambiar
+«honor» por «Imperio» no arreglaba el problema.
+
+- **Qué era IA-like**: las ocho páginas eran listas de frases cortas y equilibradas, con un
+  remate ingenioso por página. Eso es el patrón que las guías señalan como generado:
+  regla de tres, paralelismos limpios, conclusiones que subrayan su propia importancia y
+  cero textura de dominio ([Wikipedia:Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)).
+- **Qué se hizo en su lugar**: escribir **el documento que un burócrata escribiría**, no el
+  resumen bonito del documento. La carta es ahora el *Reglamento de Higiene Cósmica* (edición
+  única autorizada): cada página es un artículo, con sintaxis legal, incisos, remisiones y
+  consecuencias. El chiste sale de aplicar el reglamento a Júpiter, no de un chiste por línea.
+- **Reglas de escritura aplicadas**: sustantivos concretos y números (`Anexo C`, `00:00`,
+  `06:00`, `cláusula 4.2`, `tres cintas`, `cuatro tambores`); frases de longitud desigual
+  (una de 14 palabras, otra de 5); voz de institución que no duda; redundancia administrativa
+  («a los efectos», «no procede», «se sanciona»); nada de «no solo… sino también», «sumérjase»,
+  «testimonio» ni finales que expliquen el chiste.
+- **Cuatro líneas por página**: el cuerpo pasa de 3 a 4 líneas (`MAX_BODY_LINES = 4`) para que
+  quepa un párrafo legal real, no una lista. Las cuatro líneas caben antes de la firma porque
+  el último renglón queda en `y = 330` y la firma en `y = 344`.
+- **Textos nuevos** (extracto):
+  - `ART. 1.º — «SUCIEDAD»: RESIDUO ESTELAR O CIVIL ADHERIDO A UN MUNDO. SU ERRADICACIÓN CORRESPONDE AL OPERARIO DESIGNADO. EL IMPERIO MIRA.`
+  - `ART. 2.º — PLANETAS, LUNAS Y COMETAS ENTRAN POR LA CINTA. JÚPITER ES UNA TOALLA (ANEXO C). LA CLASIFICACIÓN ES IRREVOCABLE. POR ORDEN IMPERIAL.`
+  - `ART. 5.º — TODO TAMBOR CANTA EN SI BEMOL. A COMPÁS, LA CARGA PESA MENOS Y LAVA ANTES. FUERA DE COMPÁS, EL TEJIDO PRESENTA DENUNCIA IMPERIAL.`
+  - `ART. 8.º — TURNO DE 00:00 A 06:00. A LAS SEIS, INSPECCIÓN. LO NO ENTREGADO SE DESGARRA. ES LA LEY: «DESGARRO UNIVERSAL». NO ES ACCIDENTE.`
+- **Membrete y firma**: `COOPERATIVA IMPERIAL DE HIGIENE CÓSMICA` / `DIRECCIÓN IMPERIAL ·
+  SUCURSAL BORDE DEL VACÍO`; firma `— VESTA. YA ME FUI. CUMPLA.` El sello `CHC / TURNO 07`
+  se queda.
+- **Tests**: el de tono exige `OPERARIO`, `IMPERIO`, `ORDEN`, `LEY` e `INSPECCIÓN`; el de
+  tics de IA sigue; el de ancho mide la negrita real y las cuatro líneas nuevas caben.
+- **Cambiar esto**: `CinematicTimeline.SHOTS` y los tres textos de cabecera en
+  `IntroCinematic.gd`.
+
+## D074 — La raya de INICIAR TURNO estaba dentro del texto
+
+2026-12-09 · El propietario señaló que el subrayado de `INICIAR TURNO` aparecía en mitad de
+las letras. La fila mide 40 px y la primera etiqueta usa 28 px; la raya estaba fija en
+`y = 30`, así que caía sobre la parte baja de los glifos. Ahora se calcula desde la caja de
+texto de cada fila (`(alto + tamaño)/2 + 2`) y queda dos píxeles debajo. Las filas de 20 px
+conservan la raya a 32 px y las de 16 px a 30 px, sin cambiar el ritmo del menú.
+
+- **Test**: `test_focus_underline_sits_below_the_row_text` mide la fila de 28 px y falla si la
+  raya vuelve a subir.
+- **Captura**: `docs/media/menu_title.png` actualizada.

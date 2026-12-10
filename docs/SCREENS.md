@@ -15,7 +15,7 @@ hover.
 
 | Screen | Scene | Script | Size | Focus order | Signals |
 |---|---|---|---|---|---|
-| Intro | `scenes/ui/IntroCinematic.tscn` | `scripts/ui/IntroCinematic.gd` (+ `scripts/logic/CinematicTimeline.gd`) | full rect, letterboxed 1280×720 | none (any key skips after 0.6 s) | `finished`, `skipped` |
+| Intro | `scenes/ui/IntroCinematic.tscn` | `scripts/ui/IntroCinematic.gd` (+ `scripts/logic/CinematicTimeline.gd`) | full rect, letterboxed 1280×720 | ESPACIO/ENTER/→ advance the dialogue and pages; ← goes back a page; ESC skips after 0.6 s | `finished`, `skipped` |
 | Title | `scenes/ui/TitleScreen.tscn` | `scripts/ui/TitleScreen.gd` | full rect | INICIAR TURNO (28 px) → TUTORIAL (20) → HISTORIA (20) → CALIBRACIÓN DE AUDIO (16) → RÉCORDS (16) → OPCIONES (16) → SALIR (16) | `start_requested`, `tutorial_requested`, `history_requested`, `options_requested`, `calibration_requested`, `records_requested`, `quit_requested` |
 | First run | `scenes/ui/FirstRunPrompt.tscn` | `scripts/ui/FirstRunPrompt.gd` | full rect + 640×280 plaque | HACER EL TUTORIAL (default) → EMPEZAR EL TURNO | `tutorial_selected`, `skip_selected`, `closed` |
 | Pause | `scenes/ui/PauseOverlay.tscn` | `scripts/ui/PauseOverlay.gd` | full rect + 560×470 plaque | REANUDAR → REINICIAR → OPCIONES → MENÚ | `resume_requested`, `restart_requested`, `options_requested`, `menu_requested` |
@@ -143,10 +143,12 @@ and confirmed the integration contract end to end:
 
 ## Intro: Vesta's letter (`M9`, D066 → D068)
 
-It opens with a **3 s prelude** (D069/D070): the `env_desk` sprite with the folded note on its
-top face, Pip running in from the right, a cyan glove ring over the note, the note lifting off
-the table and fading, and Pip stepping back out. Any key skips the prelude; `ESC` during the prelude only
-opens page one (nothing has been read yet, so it is not a deliberate close).
+It opens with a **1.7 s arrival** (D069/D071): the `env_desk` sprite with the folded note on
+its top face and Pip running in from the right. When he reaches the desk, five dialogue boxes
+appear one at a time (Space/Enter/→/click advances; `ESC` skips the intro). The last line,
+“Leamos...”, makes the sheet rise from the bottom of the frame into its resting position; Pip
+stays at the desk while the letter is read and only leaves after the closing line, “Pues tocará
+ir.”, which appears when the last page is closed.
 
 Not a cutscene and not a film: **the first document of the game**. A CHC sheet (1040×592 at
 ×4, paper generated in code) with a letterhead, the `TURNO 07` stamp, a perforated tear line,
@@ -167,8 +169,10 @@ signed by Vesta on the last one. **The player turns the pages**; nothing has a p
 | Rule | Where it lives | Test |
 |---|---|---|
 | Pages never advance on their own | `IntroCinematic.advance` | `test_pages_never_advance_on_their_own` |
-| The letter opens with Pip's arrival, not with the pages | `PRELUDE_S`, `_render_prelude` | `test_the_letter_opens_with_pips_arrival`, `test_the_arrival_is_a_pure_function_of_its_clock` |
-| Any input during the arrival opens page one without turning it | `forward`, `back`, `_unhandled_input` | `test_skipping_the_arrival_goes_straight_to_page_one` |
+| The letter opens with Pip's arrival, not with the pages | `PRELUDE_RUN_END_S`, `_render_prelude` | `test_the_letter_opens_with_pips_arrival`, `test_the_arrival_is_a_pure_function_of_its_clock` |
+| One dialogue box per press, then the sheet rises from the bottom | `CinematicTimeline.DIALOGUE`, `_advance_dialogue`, `LETTER_RISE_S` | `test_the_dialogue_advances_one_box_per_press_and_the_book_rises` |
+| Pip does not move until the last page is closed | `_render_prelude` (`arrive`/`exit` only) | `test_pip_does_not_move_until_the_letter_is_closed` |
+| Closing the last page shows the farewell, not the title | `_begin_closing`, `TIMELINE.FAREWELL` | `test_closing_the_last_page_moves_to_the_farewell_not_the_title` |
 | One press = one page (cooldown, grace window) | `TURN_COOLDOWN_S`, `SKIP_GRACE_S` | `test_the_cooldown_stops_one_press_from_turning_two_pages`, `test_escape_closes_the_letter_early` |
 | The paper is palette-locked pixel art | `IntroCinematic.paper_texture()` | `test_the_generated_paper_only_uses_palette_colours` |
 | Every page shows exactly one photograph | `COMPOSITION_IDS` ↔ `SHOTS` | `test_every_page_shows_exactly_one_photograph`, `test_shot_ids_match_the_composition_ids_in_the_scene` |
@@ -177,14 +181,17 @@ signed by Vesta on the last one. **The player turns the pages**; nothing has a p
 | No measure is named before the page explains it | `SHOTS` copy | `test_the_copy_never_names_a_measure_before_explaining_it` |
 | Reduce-motion: no typewriter, no page slide | `Settings.reduce_motion` | `test_reduce_motion_shows_the_whole_page_immediately` |
 
-Captures for review live in `docs/media/intro_00a.png` / `intro_00b.png` (the arrival, at 0.9 s
-and 1.95 s) and `docs/media/intro_01.png` … `intro_08.png` (one per page), all rendered at ×1
-from the real scene:
+Captures for review live in `docs/media/intro_00a.png` / `intro_00b.png` (the walk-in and the
+first dialogue box), `intro_opening.png` (the sheet mid-rise), `intro_dialogue.png` (the long
+line 4) and `intro_farewell.png`, plus `docs/media/intro_01.png` … `intro_08.png` (one per
+page). All are rendered at ×1 from the real scene:
 
 ```bash
 godot --path . -s tools/screenshot.gd --resolution 1280x720 --audio-driver Dummy \
   --display-driver wayland --rendering-method gl_compatibility -- \
   --scene=res://scenes/ui/IntroCinematic.tscn --cinematic-page=5 \
   --out=res://docs/media/intro_05.png --frames=4
-# the arrival: same command with --cinematic-prelude=1.95
+# the arrival and dialogue: --cinematic-prelude=1.20 / --cinematic-dialogue=4
+# the sheet rising: --cinematic-opening=0.45
+# the farewell: --cinematic-farewell
 ```

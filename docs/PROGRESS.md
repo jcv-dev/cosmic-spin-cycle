@@ -237,3 +237,43 @@ Updated after every milestone/workstream. Times are local (America/Bogota).
   `test_app_flow`; full suite **783 tests / 14 465 asserts, all green** (the flaky
   `test_player_feel` / `test_player_movement` pair stayed green in the last run).
 - Captures: `docs/media/intro_02.png` … `intro_08.png`.
+
+## 2026-12-09 — Intro dialogue, rising book and farewell (D071/D072)
+
+- **Before picking anything up**, Pip now gets five dialogue boxes at the desk (one per press):
+  the job reply, the pause, the CHC surprise, the rent rant and `Leamos...`. A long line wraps
+  inside an 860×148 box with a `PIP` plate and `ESPACIO CONTINUAR`.
+- **The letter comes from the bottom**: the whole sheet lives in `LetterLayer` and rises
+  0.65 s after the last line; it slides back down in 0.50 s when the last page closes.
+- **Pip does not move until the letter is read**: the prelude only moves him on `arrive` and
+  `exit`. When the sheet closes, `Pues tocará ir.` appears; the next press makes him run off
+  screen left, and only then does `finished` fire.
+- **Copy rewritten** (D072): concrete numbers, uneven sentence lengths, bureaucratic `usted`,
+  obligation sold as honour (`USTED FUE SELECCIONADO`, `PUESTO DE HONOR`, `ACERTAR ES
+  OBLIGATORIO`, `GRACIAS POR SU ENTUSIASMO`, `CLÁUSULA 4.2`, `LA 4.1 SE PERDIÓ EN UNA
+  AUDITORÍA`). Removed the AI-tic list and added a test for it.
+- **Fit bug fixed**: the headline test measured the regular font while the scene draws bold;
+  page 4 used to clip under the photo. It now measures `UITheme.font_bold()` and the new
+  headline fits.
+- Gates: `gdlint` clean, `gdformat` clean, targeted suites **24 + 14 + 7 tests green**;
+  full suite 790 tests / 786 passing — the 4 failures are the pre-existing
+  `test_records_screen` / records-table cases that also fail on `main` in this sandbox
+  (`user://` log path), not touched by this work.
+- Captures: `docs/media/intro_00a.png`, `intro_00b.png`, `intro_opening.png`,
+  `intro_dialogue.png`, `intro_farewell.png` and refreshed `intro_01.png` … `intro_08.png`.
+
+## 2026-12-09 — Imperial propaganda pass and title underline (D073/D074)
+
+- **The letter is a regulation now**: eight articles of the *Reglamento de Higiene Cósmica*
+  (Cooperativa Imperial), four lines each, with legal syntax instead of slogan triads:
+  `ART. 1.º`, `ANEXO C`, `POR ORDEN IMPERIAL`, `SE SANCIONA`, `INSPECCIÓN`, `ES LA LEY`.
+  Mechanics unchanged; the reader is an `OPERARIO` with obligations.
+- **Header/signature**: `COOPERATIVA IMPERIAL DE HIGIENE CÓSMICA`, `DIRECCIÓN IMPERIAL ·
+  SUCURSAL BORDE DEL VACÍO`, `— VESTA. YA ME FUI. CUMPLA.`
+- **Title underline fixed**: the focus rule was fixed at `y = 30` inside a 40 px row with a
+  28 px label, so it crossed the glyphs. It now sits two pixels under the row's text box;
+  `test_focus_underline_sits_below_the_row_text` pins it.
+- Gates: `gdlint`/`gdformat` clean; `test_cinematic_timeline` 14/14, `test_intro_cinematic`
+  24/24, `test_title_screen` 15/15. Full suite 791 tests / 787 passing; the 4 record-table
+  failures are the same pre-existing ones that fail on `main`.
+- Captures refreshed: `docs/media/intro_01.png` … `intro_08.png`, `docs/media/menu_title.png`.
