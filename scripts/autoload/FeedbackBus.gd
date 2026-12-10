@@ -57,6 +57,7 @@ const POLICY := {
 ## Only these files may be used (research §4: no new assets).
 const SOUND_FILES := {
 	&"delivery_chime": "delivery_chime.ogg",
+	&"squelch_grab": "squelch_grab.ogg",
 	&"throw_whoosh": "throw_whoosh.ogg",
 	&"turbulent_alarm": "turbulent_alarm.ogg",
 	&"ui_click": "ui_click.ogg",
@@ -260,6 +261,12 @@ func active_voice_count() -> int:
 		if int(voice.get(&"until_ms", 0)) > now:
 			count += 1
 	return count
+
+
+## Public, headless-safe probe for the resolved sample. Returns null when the id is not in
+## `SOUND_FILES` or the OGG is missing from the import cache.
+func stream_for(sound: StringName) -> AudioStream:
+	return _stream_for(sound)
 
 
 # --- plan construction ------------------------------------------------------

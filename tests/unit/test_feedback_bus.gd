@@ -3,6 +3,20 @@ extends GutTest
 ## ducking and the reduce-motion contract (docs/FEEDBACK_RESEARCH.md §7.2–§7.6).
 
 const GRADE := RhythmEvaluator.Grade
+const ALL_EVENTS: Array[StringName] = [
+	&"grade",
+	&"delivery",
+	&"combo",
+	&"combo_bell",
+	&"shredder",
+	&"jam",
+	&"explosion",
+	&"heartbeat",
+	&"danger_enter",
+	&"turbulence_tick",
+	&"stability_damage",
+	&"stability_gain",
+]
 
 
 func before_each() -> void:
@@ -85,6 +99,25 @@ func test_no_new_audio_assets_are_referenced() -> void:
 	for sound in FeedbackBus.SOUND_FILES:
 		var path := FeedbackBus.SFX_DIR + String(FeedbackBus.SOUND_FILES[sound])
 		assert_true(ResourceLoader.exists(path), "shipped asset: " + path)
+
+
+func test_every_resolved_sound_is_mapped_and_loaded() -> void:
+	for event in ALL_EVENTS:
+		var plan := FeedbackBus.resolve(event)
+		var sound := StringName(plan[&"sound"])
+		assert_ne(sound, FeedbackBus.SOUND_NONE, "%s must resolve to a sample" % event)
+		assert_true(
+			FeedbackBus.SOUND_FILES.has(sound),
+			"%s resolved to an unmapped sound id: %s" % [event, sound]
+		)
+		assert_not_null(
+			FeedbackBus.stream_for(sound), "%s has no loadable stream: %s" % [event, sound]
+		)
+
+
+func test_every_mapped_sound_has_a_loadable_stream() -> void:
+	for sound in FeedbackBus.SOUND_FILES:
+		assert_not_null(FeedbackBus.stream_for(sound), "mapped but silent: %s" % sound)
 
 
 # --- combo ladder -----------------------------------------------------------
